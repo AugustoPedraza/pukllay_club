@@ -20,8 +20,7 @@ defmodule PukllayClubWeb.CSP do
   can never name a host the iframe does not actually load. `frame-ancestors
   'none'` is untouched and unrelated: that directive governs who may frame
   THIS app, not whom this app may frame — a distinction the G-01.4-4 debug
-  session had to establish explicitly
-  (`.planning/debug/resolved/G-01.4-4-maps-thumbnail-approach.md`).
+  session had to establish explicitly.
   Widening this value, or adding a second frame origin, needs its own
   decision. Same rule as `img-src` above, extended to this directive: never
   hardcode a literal hostname here, in code or in prose — a hostname

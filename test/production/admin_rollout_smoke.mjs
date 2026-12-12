@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency Node production smoke check for the Phase 01.8.1 rollout
-// (staff admin, ludoteca shelves, curated destacados) — see
-// .planning/phases/01.8.1-staff-admin-ludoteca-shelves-curated-destacados/01.8.1-14-PLAN.md.
+// (staff admin, ludoteca shelves, curated destacados).
 // Extended by Phase 01.8.2 (admin UI/UX redesign) with the Estantes route and
 // game-detail checks below.
 //

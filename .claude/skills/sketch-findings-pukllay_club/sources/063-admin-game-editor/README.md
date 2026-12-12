@@ -24,7 +24,7 @@ Real data comes from `form.ex` and `Game.admin_changeset/2`:
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/063-admin-game-editor/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/063-admin-game-editor/index.html
 
 - **Top bar:** variant (A/B/C) and **Estado** (Borrador / Publicado / Retirado, which reseeds the game).
 - **Tools (bottom-left):**
@@ -600,7 +600,7 @@ R11's 700→600 normalization made active and inactive tab labels both 600. Inac
 
 ```
 python3 -m http.server 8765 &          # from the repo root
-node .planning/sketches/063-admin-game-editor/verify.js
+node .claude/skills/sketch-findings-pukllay_club/sources/063-admin-game-editor/verify.js
 ```
 
 It uses the system Chrome (`channel: 'chrome'`) and finds `playwright-core` in `node_modules` or the npx cache; set `PLAYWRIGHT_CORE` to override.

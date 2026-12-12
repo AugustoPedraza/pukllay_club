@@ -437,8 +437,7 @@ defmodule PukllayClubWeb.AboutHeaderMorphTest do
                "and stayed there through a whole correction ladder that topped out at 27%. A " <>
                "ratio gate (not a literal px assertion) is deliberate: if the mark is ever " <>
                "resized without resizing the clearance with it, this test fails instead of " <>
-               "silently repeating G-01.4-3. Full measurement: " <>
-               ".planning/debug/G-01.4-3-isologo-bottom-spacing.md."
+               "silently repeating G-01.4-3 (the isologo crowding the header's bottom edge)."
     end
   end
 

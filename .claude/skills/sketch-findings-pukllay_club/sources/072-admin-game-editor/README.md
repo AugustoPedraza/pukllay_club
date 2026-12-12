@@ -22,9 +22,9 @@ has to be settled before anything else is drawn on it.
 ```
 python3 -m http.server 8765          # from the repo root
 ```
-<http://127.0.0.1:8765/.planning/sketches/072-admin-game-editor/index.html>
+<http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/072-admin-game-editor/index.html>
 
-Harness: `node .planning/sketches/072-admin-game-editor/verify.js` — **49/49** (39 while the three variants were live; the losing variants and their comparison checks were removed once A was picked). `SHOTS_DIR=` to place shots.
+Harness: `node .claude/skills/sketch-findings-pukllay_club/sources/072-admin-game-editor/verify.js` — **49/49** (39 while the three variants were live; the losing variants and their comparison checks were removed once A was picked). `SHOTS_DIR=` to place shots.
 
 Tools: **Tema · Teclado**. The `Columna` toggle is gone — every variant toggle is removed once its
 question is answered, so what is on screen is the decision, not a menu of them.

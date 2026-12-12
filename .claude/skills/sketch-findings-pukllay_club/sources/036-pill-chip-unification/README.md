@@ -14,7 +14,7 @@ but then there are another kind of pills for mecanicas, temáticas? What about t
 'busqueda activa'? and then the used on the filter modal? We need 1 representation and its
 variants."
 
-The round-3 diagnosis (`.planning/debug/G-01.2-15-pill-chip-design-inconsistency.md`) confirmed
+The round-3 diagnosis (debug session `G-01.2-15-pill-chip-design-inconsistency`) confirmed
 **five independently hand-tuned implementations exist today with no shared base**:
 
 1. `.pk-fact` (`GamePreview.facts_row`) — fully custom, 9999px radius, `4px 9px` padding, 11px/600.
@@ -40,7 +40,7 @@ are shown together in every variant so the comparison is honest, not cherry-pick
 (mecánicas/temáticas/editorial tags) continued from sketches 005/032/034.
 
 ## How to View
-open .planning/sketches/036-pill-chip-unification/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/036-pill-chip-unification/index.html
 
 Toggle 🌙/☀ in the bottom-right toolbar — chip contrast is exactly the kind of thing that can look
 fine in one theme and wash out in the other (sketch 033's real lightbox bug in this codebase).

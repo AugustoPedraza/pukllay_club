@@ -21,7 +21,7 @@ defmodule PukllayClubWeb.SEO do
   alias PukllayClub.Catalog.OgCard
   alias PukllayClub.Catalog.Vocabulary
 
-  # D-04's brand fallback asset, produced by a later plan's /gsd-sketch
+  # D-04's brand fallback asset, produced by a later plan's sketch
   # round — the literal path is fixed here regardless, so this plan's
   # SiteSEO/SEOTags wiring compiles and serves a correct (if 404-until-
   # shipped) URL rather than blocking on that human design round

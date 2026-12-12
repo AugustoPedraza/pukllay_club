@@ -2,7 +2,7 @@
 // Zero-dependency Node production smoke oracle reproducing a strict
 // link-preview crawler's own view of a served page's Open Graph/Twitter
 // Card head block (G-01.8-3 gap closure, plan 01.8-06 — see
-// .planning/debug/whatsapp-og-image-preview.md).
+// docs/diagnoses/whatsapp-og-image-preview.md).
 //
 // What it observes and why no existing gate can observe it: this phase's
 // entire social-verification method went through TOLERANT parsers only —

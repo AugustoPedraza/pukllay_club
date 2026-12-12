@@ -2,9 +2,8 @@ defmodule PukllayClub.Catalog.Vocabulary do
   @moduledoc """
   The plain-Spanish vocabulary that is the only mechanic/theme/weight-band
   surface the rest of the app sees (CATALOG-05, CATALOG-06). Every string
-  here is copied verbatim from `.planning/phases/01-catalog-v1/01-VOCABULARY.md`
-  — that file is the user's review surface, so code and document must not
-  drift. Edit the doc first, then this module, then re-run its tests.
+  here was reviewed word by word with the club before it shipped, so treat
+  it as approved copy: change it deliberately, then re-run its tests.
 
   Uncovered-term behavior is locked by 01-VOCABULARY.md: a raw BGG
   mechanic/category with no glossary entry here is neither displayed as a

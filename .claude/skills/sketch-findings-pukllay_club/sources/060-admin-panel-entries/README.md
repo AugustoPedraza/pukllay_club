@@ -20,7 +20,7 @@ Secciones → no count; Revisar niveles → `BandAudit.count_mismatches`; Staff 
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/060-admin-panel-entries/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/060-admin-panel-entries/index.html
 
 Top bar: shell state only (final design; variants removed). Tools (bottom-left): theme, phone/desktop, role (owner/staff),
 **Datos: Con pendientes / Todo al día**.

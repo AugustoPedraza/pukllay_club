@@ -13,12 +13,11 @@ A push is classified docs-only when every changed file matches at least one of t
 
 - `!**/*.md`
 - `!*.md`
-- `!.planning/**`
 - `!.claude/**`
 - `!docs/**`
 
 Anything else — `lib/`, `config/`, `priv/`, `assets/`, `rel/`, `Dockerfile`,
-`docker-entrypoint`, `mix.exs`, `mix.lock`, `.github/**`, `ideas.txt`, `.gsd/` — is treated as
+`docker-entrypoint`, `mix.exs`, `mix.lock`, `.github/**`, `ideas.txt` — is treated as
 code and still triggers a full build-and-deploy. That list is a deny-list of documentation, not
 an allow-list of code, so anything not explicitly named above defaults to triggering a deploy.
 
@@ -26,7 +25,7 @@ an allow-list of code, so anything not explicitly named above defaults to trigge
 
 `Dockerfile` never copies the whole build context — its `COPY` sources are `mix.exs`, `mix.lock`,
 `config/`, `priv`, `lib`, `assets`, `rel`, `docker-entrypoint`, plus the `--from=builder` release
-copy at the final stage. None of those paths overlap `.planning/`, `.claude/`, or `docs/`, so a
+copy at the final stage. None of those paths overlap `.claude/` or `docs/`, so a
 change confined to documentation paths provably cannot alter a single byte of the built image.
 This holds even though `.dockerignore` does not exclude those paths — the Dockerfile's selective
 `COPY` list is what makes the skip safe, not `.dockerignore`.
@@ -71,7 +70,7 @@ again, and skips `build-and-push`/`deploy` again.
 
 ## How to confirm the gate behaved correctly
 
-On the next docs-only push to `main` (any GSD planning commit under `.planning/` qualifies), run:
+On the next docs-only push to `main` (any commit touching only `docs/`, `.claude/` or `*.md` qualifies), run:
 
 ```bash
 gh run list --workflow=deploy.yml --limit 3

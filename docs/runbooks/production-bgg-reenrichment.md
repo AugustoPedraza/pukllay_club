@@ -151,13 +151,13 @@ docker exec pukllay_club-web-<container-suffix> bin/pukllay_club eval '
 {:ok, _} = Application.ensure_all_started(:ecto_sql)
 {:ok, _} = PukllayClub.Repo.start_link()
 PukllayClub.Release.bgg_stats_report()
-' | grep '^{' > .planning/quick/260922-veq-add-release-enrich-bgg-stats-so-bgg-stat/prod-bgg-stats-before.json
+' | grep '^{' > /tmp/prod-bgg-stats-before.json
 ```
 
 Name the two capture files exactly:
 
-- `.planning/quick/260922-veq-add-release-enrich-bgg-stats-so-bgg-stat/prod-bgg-stats-before.json`
-- `.planning/quick/260922-veq-add-release-enrich-bgg-stats-so-bgg-stat/prod-bgg-stats-after.json`
+- `/tmp/prod-bgg-stats-before.json`
+- `/tmp/prod-bgg-stats-after.json`
 
 Both functions also emit the same payload via `Logger.info`, so the same JSON is recoverable from
 `kamal app logs` and — because `Sentry.LoggerHandler` is attached with `enable_logs: true`
@@ -171,7 +171,7 @@ docker exec pukllay_club-web-<container-suffix> bin/pukllay_club eval '
 {:ok, _} = Application.ensure_all_started(:ecto_sql)
 {:ok, _} = PukllayClub.Repo.start_link()
 PukllayClub.Release.bgg_stats_report()
-' | grep '^{' > .planning/quick/260922-veq-add-release-enrich-bgg-stats-so-bgg-stat/prod-bgg-stats-before.json
+' | grep '^{' > /tmp/prod-bgg-stats-before.json
 ```
 
 Read the file back and confirm it is non-degenerate: `total_games` should be in the expected
@@ -230,7 +230,7 @@ docker exec pukllay_club-web-<container-suffix> bin/pukllay_club eval '
 {:ok, _} = Application.ensure_all_started(:ecto_sql)
 {:ok, _} = PukllayClub.Repo.start_link()
 PukllayClub.Release.bgg_stats_report()
-' | grep '^{' > .planning/quick/260922-veq-add-release-enrich-bgg-stats-so-bgg-stat/prod-bgg-stats-after.json
+' | grep '^{' > /tmp/prod-bgg-stats-after.json
 ```
 
 ## Step 5 — COMPARE (the acceptance gate)

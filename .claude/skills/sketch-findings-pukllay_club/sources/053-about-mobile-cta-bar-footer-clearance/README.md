@@ -59,10 +59,10 @@ Today/A/B/C removed from `index.html` (D only) but preserved above for the recor
 
 ## How to View
 ```
-open .planning/sketches/053-about-mobile-cta-bar-footer-clearance/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/053-about-mobile-cta-bar-footer-clearance/index.html
 ```
 (File-protocol previews are blocked in some browser setups — if it opens blank, serve the
-`.planning/sketches/` directory with any static file server and open it over `http://`.)
+`.claude/skills/sketch-findings-pukllay_club/sources/` directory with any static file server and open it over `http://`.)
 
 Scroll the phone frame (320×620) down past the hero — the bar slides in and **stays** visible for
 the rest of the scroll, including at the true bottom, where "Powered by BGG" keeps clearance above

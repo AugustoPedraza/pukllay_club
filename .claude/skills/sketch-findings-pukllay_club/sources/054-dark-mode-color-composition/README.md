@@ -104,7 +104,7 @@ block, `themes/default.css`'s `:root` block) was not touched or re-examined in t
 referenced as a design precedent (the winner's white-on-deep-primary pattern mirrors it).
 
 This sketch stays throwaway/sketch-only: `assets/css/app.css` and
-`.planning/sketches/themes/default.css` were verified byte-identical to their pre-task state at
+`.claude/skills/sketch-findings-pukllay_club/sources/themes/default.css` were verified byte-identical to their pre-task state at
 every task boundary (`git diff --quiet` gate + `check-theme-drift.sh` regression, both passing).
 **Implementing this winner in production — editing `assets/css/app.css`'s dark theme block, then
 re-syncing `themes/default.css` and re-running `check-theme-drift.sh` — is a separate, explicit
@@ -113,11 +113,11 @@ follow-up quick task, not part of this one.**
 ## How to View
 
 ```
-open .planning/sketches/054-dark-mode-color-composition/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/054-dark-mode-color-composition/index.html
 ```
 
 (File-protocol previews are blocked in some browser setups — if it opens blank, serve
-`.planning/sketches/` with any static file server and open it over `http://`, the same note every
+`.claude/skills/sketch-findings-pukllay_club/sources/` with any static file server and open it over `http://`, the same note every
 prior sketch README carries.)
 
 The page now shows only the final winning composition (round 1's and round 2's other 8 variants

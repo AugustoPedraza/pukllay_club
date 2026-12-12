@@ -1,6 +1,6 @@
 defmodule PukllayClubWeb.NavDrawerStackingTest do
   @moduledoc """
-  Regression coverage for WINDOWS #4 (`.planning/debug/resolved/about-logo-over-nav-drawer.md`):
+  Regression coverage for WINDOWS #4 (About-page logo painted over the nav drawer):
   on `/quienes-somos` at 390px, the mobile nav drawer used to render as a `position: fixed`
   descendant of `#app-header.pk-header-sticky` (`position: sticky; z-index: 50`). Since sticky
   creates a stacking context, the drawer's own `z-index: 61` only ordered it INSIDE the header —

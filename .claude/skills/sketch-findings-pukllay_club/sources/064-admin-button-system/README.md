@@ -28,7 +28,7 @@ Problems found:
 - **Button sizes vary:** heights and type sizes differ (48px vs 44px, 13px vs 14px), and the login uses a fifth style.
 
 ## How to View
-From the repo root: `python3 -m http.server 8765`, then open http://127.0.0.1:8765/.planning/sketches/064-admin-button-system/index.html
+From the repo root: `python3 -m http.server 8765`, then open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/064-admin-button-system/index.html
 
 The top bar has **Sistema** (S1 / S2 / S3), **Vista** (Teléfono / Todas) and **Tema** (Claro / Oscuro). Every card is a real admin moment from 059–063.
 
@@ -95,7 +95,7 @@ The identical "064: admin button system" CSS block is appended to every admin sk
 - **Text fields:** 1px stroke ≥ 3:1. *(065 R4: the selector now includes `.sfield input` — the Juegos
   search field was outside this check, and had drifted to a filled pill with a transparent border.)*
 
-Since the font-weight pass, the audit also checks type: real Inter 400/600 loads in every sketch, every visible element is 400 or 600, text is Inter or Bebas Neue only, and the active tab label outweighs the inactive ones. Result: 94 of 94. Run: `python3 -m http.server 8765 &` then `node .planning/sketches/064-admin-button-system/audit-admin.js`.
+Since the font-weight pass, the audit also checks type: real Inter 400/600 loads in every sketch, every visible element is 400 or 600, text is Inter or Bebas Neue only, and the active tab label outweighs the inactive ones. Result: 94 of 94. Run: `python3 -m http.server 8765 &` then `node .claude/skills/sketch-findings-pukllay_club/sources/064-admin-button-system/audit-admin.js`.
 
 059–062 font weights are now normalized to the app's 400/600 too; see each sketch's README.
 

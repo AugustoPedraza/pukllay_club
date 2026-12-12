@@ -813,8 +813,7 @@ defmodule PukllayClubWeb.LayoutsTest do
     pages, since this mechanism RELOCATES the empty space rather than \
     removing it) in front of the developer both times.
 
-    The G-01.5-9 debug session
-    (.planning/debug/G-01.5-9-footer-not-pinned-bottom.md) got one thing \
+    The G-01.5-9 debug session (footer not pinned to the bottom) got one thing \
     wrong: it describes this mechanism as "an ABSENCE in the shell... \
     present since the shell was written." It was not an absence — it \
     EXISTED and was deliberately removed. Read the whole story, both \
@@ -906,8 +905,8 @@ defmodule PukllayClubWeb.LayoutsTest do
     # every size axis (height, inline padding, font-size, radius) per sketch
     # 051's approved design source. daisyUI's btn-lg size step and the app's
     # min-h-11 touch-floor utility (plan 01.5-05's fix) are BOTH gone: this
-    # plan's own diagnosis (.planning/debug/G-01.5-4-hero-cierre-composition-
-    # balance.md) found that composition correctly fixed a real proportion
+    # plan's own diagnosis (G-01.5-4, hero/cierre composition balance)
+    # found that composition correctly fixed a real proportion
     # defect (1.03:1 -> 1.74:1) but never matched the sketch the composition
     # was actually approved against (2.15:1, pill radius, 28px padding,
     # 16px font, 48px height) — restoring that fidelity means one class now

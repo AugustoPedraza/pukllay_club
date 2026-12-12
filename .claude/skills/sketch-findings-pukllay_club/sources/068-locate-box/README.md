@@ -15,10 +15,10 @@ be picked up. Then add a new one / order / remove aren't frequent."* Both freque
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/068-locate-box/index.html → **Estantes** → type in *Buscar un juego*
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/068-locate-box/index.html → **Estantes** → type in *Buscar un juego*
 (try `cat`, `lapsus`). *tools → Ubicar (068)* switches **A** and **B**.
 
-Generated: `node .planning/sketches/068-locate-box/build.js` takes 067's built page (9 real estantes, real
+Generated: `node .claude/skills/sketch-findings-pukllay_club/sources/068-locate-box/build.js` takes 067's built page (9 real estantes, real
 covers, the rail) and adds `page.js` / `page.css`.
 
 ## Measured before building (434 real names)

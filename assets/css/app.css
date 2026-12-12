@@ -33,8 +33,7 @@
    absolutely-positioned child a containing block. Below the 768px detail
    breakpoint, where no other rule overrode `.pk-poster-col`'s position,
    the child resolved against the initial containing block instead and
-   rendered near the top of the whole page — see
-   `.planning/debug/G-01.2-5-buybox-layout.md` for the full trace.
+   rendered near the top of the whole page (G-01.2-5).
 
    THE RULE TO FOLLOW: when a `.pk-*` rule in this file and a Tailwind
    utility class both want to set one property on one element, delete the
@@ -127,7 +126,7 @@
 }
 
 /* daisyUI theme plugin.
-  Brand palette locked in .planning/phases/01-catalog-v1/01-UI-SPEC.md (source: "PUKLLAY CLUB —
+  Brand palette locked in the Phase 1 UI spec (source: "PUKLLAY CLUB —
   Manual de Identidad Visual", Gustavo Nina, 2025). Hex values are kept as-is, not converted to
   any other color function, per the design contract, to preserve direct traceability to the
   brand manual.
@@ -161,7 +160,7 @@
      text (#F3ECFA) on surface (#391B62) ......... 12.07:1
      primary-content (#FFFFFF) on primary (#8C2BB6) 6.70:1
 
-   See .planning/sketches/054-dark-mode-color-composition/README.md for the
+   See .claude/skills/sketch-findings-pukllay_club/sources/054-dark-mode-color-composition/README.md for the
    full round-1/round-2 hypothesis set and decision record.
 
    UPDATED (quick task 260910-hdc, 2026-09-10): `--color-neutral` moved
@@ -186,8 +185,8 @@
    left the BASE LADDER at sketch 054's original hue — every pill/chip whose
    surface reads from the ladder (`.pk-pill-neutral`, `.pk-pill-outline`,
    `.pk-chip`) inherited a 14.6-15.0 degree fill/border-vs-ink split that
-   light theme never had (light's own worst spread is 2.8 degrees). This is
-   Task 1's finding F1 in `.planning/quick/260910-if9-.../AUDIT.md`.
+   light theme never had (light's own worst spread is 2.8 degrees), found by
+   the light/dark color-family audit (quick task 260910-if9).
 
      --color-base-100: #2F154E (L26.8 C0.100 H300.7) -> #361148 (L26.7
                         C0.101 H312.4)
@@ -228,9 +227,7 @@
    ink clears 6.85:1 against `--color-base-100` — not a contrast failure.
    The reported "reads as disabled" perception may resolve once this C2
    rotation is visible on the real page; the developer deferred any further
-   label-ink change until after viewing it. See
-   `.planning/quick/260910-if9-.../AUDIT.md` for the full costed option set
-   and `260910-if9-SUMMARY.md` for the recorded decision.
+   label-ink change until after viewing it.
 
    UPDATED (quick task 260912-waa, sketch 058, 2026-09-12): the shared
    ramp's hue moved H313.1 -> H300 -- the brand manual's own Lila Oscuro
@@ -282,10 +279,8 @@
      text (#F1ECFD) on surface (#3C1269) ......... 12.25:1 (floor 12.069)
      primary-content (#FFFFFF) on primary (#7B2DCE) 6.76:1 (floor  6.696)
    All four hold at or above their pinned floor; this rotation does not
-   reopen sketch 054's contrast decision, only its hue. See
-   `260912-waa-SUMMARY.md`
-   (`.planning/quick/260912-waa-apply-sketch-058-winner-ramp-hue-h313-1-/`)
-   for the full before/after table and every other re-measured pair. */
+   reopen sketch 054's contrast decision, only its hue. Re-measure every
+   pair with `node scripts/palette-audit/h300-audit.mjs --check`. */
 
 /* --pk-ramp-* (quick task 260910-l7q): the single shared OKLCh colour ramp
    both themes read from — a role's colour is a POSITION on this ramp
@@ -310,7 +305,7 @@
    moved H313.1 -> H300 -- the brand manual's own Lila Oscuro hue (#3D096D,
    H300.1) -- the developer's picked winner "C" after comparing it
    side-by-side against H313 (today), H305 and H292
-   (`.planning/sketches/058-dark-purple-hue/README.md`). Every stop below
+   (.claude/skills/sketch-findings-pukllay_club/sources/058-dark-purple-hue/README.md). Every stop below
    holds the SAME OKLCh lightness the previous H313.1 ramp shipped with;
    only the hue rotates and chroma is recomputed at that lightness against
    the NEW hue's gamut ceiling (`k · maxC(L, H300)`). This is why stop 500
@@ -334,17 +329,9 @@
    stop and reason).
 
    Regenerate and re-audit with:
-     node .planning/quick/260912-waa-apply-sketch-058-winner-ramp-hue-h313-1-/h300-audit.mjs --check
-   The archived H313.1 generator (`ramp-audit.mjs`, below) keeps its own
-   H313.1 history untouched and is NOT the current regenerate command.
-   Full JOIN/OFF-RAMP audit, ΔE, and WCAG floor recheck for both the FLAT
-   and ANCHORED candidates at H313.1 live in that archived script's own
-   output; the developer's Task 3 answers and the reuse counts they were
-   shown against are recorded verbatim in `260910-l7q-SUMMARY.md`
-   (`.planning/quick/260910-l7q-redesign-the-light-dark-color-palette-as/`).
-   The H300 winner's own propose/--check output and re-measured WCAG
-   figures are recorded in `260912-waa-SUMMARY.md`
-   (`.planning/quick/260912-waa-apply-sketch-058-winner-ramp-hue-h313-1-/`). */
+     node scripts/palette-audit/h300-audit.mjs --check
+   That script prints the ramp, the rotation table and every gated WCAG
+   pair, and exits non-zero if the live palette drifts from them. */
 :root {
   --pk-ramp-50: #F8F6FE;
   --pk-ramp-100: #F1ECFD;
@@ -695,7 +682,7 @@
    set on `<html>` by `assets/js/theme.js`, so a bare attribute selector
    ties with `:root` on specificity and would depend on source order, while
    the compound form wins outright — the same idiom
-   `.planning/sketches/themes/default.css` already uses for its own dark
+   `.claude/skills/sketch-findings-pukllay_club/sources/themes/default.css` already uses for its own dark
    region. */
 :root[data-theme="dark"] {
   --pk-ink-brand: #B797F0;
@@ -796,8 +783,7 @@
    RE-REPORTED 2026-09-09 (G-01.5-9, "the foother still isn't a the very
    bottom of the page") AND DECIDED AGAIN — same withdrawal, second time,
    this time with both states of the tradeoff in front of the developer at
-   once. The debug session opened for this report (`.planning/debug/
-   G-01.5-9-footer-not-pinned-bottom.md`) measured the defect this note
+   once. The debug session opened for this report (G-01.5-9) measured the defect this note
    already documents as real and reachable: on a page shorter than the
    viewport, plain page background shows below the footer down to the true
    viewport bottom. Its exact figures, both themes, identical numbers in
@@ -1162,8 +1148,8 @@
   background: var(--color-neutral);
 }
 
-/* Pill system (Phase 01.2 gap-closure round 3, G-01.2-26; diagnosis at
-   .planning/debug/G-01.2-15-pill-chip-design-inconsistency.md): the one
+/* Pill system (Phase 01.2 gap-closure round 3, G-01.2-26; diagnosis
+   G-01.2-15): the one
    base pill representation UAT test 11 asked for — "why is there a kind of
    pill for difficulty, time and # of players, but another kind of pills
    for mecanicas, temáticas? ... We need 1 representation and its
@@ -2185,8 +2171,7 @@ body.pk-sheet-open {
 
 /* Active-filters summary row (Task 1, gap-closure G-01.2-4, sketch 029
    winner C "Inline with Heading", Round 2 rebalanced; migrated onto the
-   shared pill base at G-01.2-27 task 1 — diagnosis at
-   .planning/debug/G-01.2-15-pill-chip-design-inconsistency.md). This chip
+   shared pill base at G-01.2-27 task 1 — diagnosis G-01.2-15). This chip
    renders `pk-pill pk-pill-accent pk-pill-comfortable pk-pill-interactive`
    (index.ex) — every visual property but one now comes from the base and
    its variants; the padding below is the one property genuinely specific
@@ -3081,7 +3066,7 @@ body:has(#pk-nav-drawer.is-open) .pk-drawer-backdrop {
    #app-header, NOT children of .pk-header-sticky — that header's z-index: 50
    creates a stacking context, and while nested there the drawer composited at
    root z 50 and lost to the root-level .pk-about-morph-mark (60) and the
-   z-50 flash toast (see .planning/debug/resolved/about-logo-over-nav-drawer.md).
+   z-50 flash toast (WINDOWS #4; nav_drawer_stacking_test.exs guards it).
    They now compete in the ROOT context at 550 (backdrop) / 551 (panel),
    inside the 500-700 overlay band — above .pk-portal (500) and below
    .pk-sheet-backdrop/.pk-sheet (600/601) and .pk-lightbox (700), which are
@@ -3268,8 +3253,8 @@ body.pk-drawer-open {
   overflow: hidden;
 }
 
-/* Sumate button design-source geometry (G-01.5-4 gap closure, plan 01.5-10 —
-   .planning/debug/G-01.5-4-hero-cierre-composition-balance.md). Restores the
+/* Sumate button design-source geometry (G-01.5-4 gap closure, plan 01.5-10,
+   hero/cierre composition balance). Restores the
    approved sketch 051 button spec (`.btn-sumate`) at `Layouts.sumate_cta/1`'s
    single source — the object the diagnosis proved was the ONLY channel of
    the Cierre composition deviating from what a human approved (sketch 051
@@ -3330,8 +3315,8 @@ body.pk-drawer-open {
 }
 
 /* Solid-fill modifier for .pk-sumate-btn (sketch 052 winner B, G-01.5-11
-   gap closure, plan 01.5-14 — .planning/sketches/052-about-mobile-cta-
-   alternatives/index.html:43-44 is the source: `.sumate-btn.solid {
+   gap closure, plan 01.5-14 — .claude/skills/sketch-findings-pukllay_club/sources/052-about-mobile-cta-alternatives/
+   index.html:43-44 is the source: `.sumate-btn.solid {
    background: var(--color-primary); color: var(--color-primary-content);
    border-color: var(--color-primary); }`, `.sumate-btn.solid:hover {
    filter: brightness(1.08); }`). Ships as a MODIFIER class applied through
@@ -3460,7 +3445,7 @@ body.pk-drawer-open {
    obviously wrong unpainted strip against the viewport edge.
 
    SKETCH 053 WINNER D (quick task 260910-av6, G-01.5-12, refined —
-   .planning/sketches/053-about-mobile-cta-bar-footer-clearance/): supersedes
+   .claude/skills/sketch-findings-pukllay_club/sources/053-about-mobile-cta-bar-footer-clearance/): supersedes
    plan 01.5-14's sketch 052 winner B "floating compact pill", which was
    rejected at round-3 UAT for covering the footer's "Powered by BGG" line
    (the exact defect T-QUICK-04 in this plan's threat register exists to
@@ -3578,7 +3563,7 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
    (sketch 048: the bands were shipped 16rem narrower than the shell they
    sit in). Single shared declaration, no per-band override.
 
-   G-01.5-2 gap closure (.planning/debug/inter-band-whitespace-gap.md):
+   G-01.5-2 gap closure (whitespace between bands):
    `layouts.ex:670`'s shared shell wraps every page's inner block in
    `<div class="mx-auto space-y-4">`. Tailwind v4's space-y-4 compiles to
    `:where(& > :not(:last-child)) { margin-block-end: 1rem }` — 16px of
@@ -3694,8 +3679,7 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
 }
 
 /* Plan 01.5-03, D-10, REVISED by 01.5-07, REVISED AGAIN by 01.5-09 (G-01.5-6
-   gap closure, 2026-09-09 — .planning/debug/G-01.5-6-cierre-top-bottom-
-   whitespace.md). Cierre still reads as a distinct closing moment on
+   gap closure, 2026-09-09 — whitespace above and below Cierre). Cierre still reads as a distinct closing moment on
    desktop instead of one more shared 72px band (sketch 051 round 10a) —
    D-10 is revised here, not superseded. Desktop-only — mobile keeps the
    compact `.pk-band` treatment untouched. 640px matches the other
@@ -3753,8 +3737,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
       an observation for the next UAT round to judge against the fixed
       page, not acted on here.
 
-   4. CORRECTED (01.5-13, G-01.5-10 gap closure —
-      .planning/debug/G-01.5-10-mobile-cierre-heading-tagline-balance.md).
+   4. CORRECTED (01.5-13, G-01.5-10 gap closure — mobile cierre
+      heading/tagline balance).
       Paragraph 3 above justifies 5rem by naming "its larger heading" as a
       co-carrier of Cierre's distinctness — that premise was FALSE below
       640px until this correction: mobile `#cierre h2` carried no
@@ -3784,8 +3768,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
     font-size: clamp(2rem, 4vw, 3rem);
   }
 
-  /* G-01.5-8 gap closure (plan 01.5-11,
-     .planning/debug/G-01.5-8-cierre-tagline-footer-grouping.md), second
+  /* G-01.5-8 gap closure (plan 01.5-11, cierre tagline/footer grouping),
+     second
      lever. The closing signature (`.pk-about-eyebrow.pk-about-closing-
      meta`, markup above) and `.pk-footer-meta` independently declare the
      SAME two lines — `font-size: 0.75rem` + `color: var(--color-neutral)`
@@ -4084,8 +4068,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
     padding: 0.75rem;
   }
 
-  /* G-01.5-10 gap closure (plan 01.5-13,
-     .planning/debug/G-01.5-10-mobile-cierre-heading-tagline-balance.md).
+  /* G-01.5-10 gap closure (plan 01.5-13, mobile cierre heading/tagline
+     balance).
      #cierre's mobile COUNTERPART to the >= 640px block's own two
      treatments (`padding-block: 5rem` and `#cierre h2`'s
      `clamp(2rem, 4vw, 3rem)`, both above) — that block's own comment now
@@ -4213,7 +4197,7 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
 
    min-height (G-01.4-2 gap closure, still load-bearing) floors the box for
    that same 640-767px band: aspect-ratio alone let the box collapse to a
-   measured 218x93px there — see .planning/debug/G-01.4-2-map-thumb-coverage.md. */
+   measured 218x93px there. */
 .pk-about-map-thumb {
   aspect-ratio: 2 / 1;
   min-height: 7rem;
@@ -4221,8 +4205,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
   position: relative;
   display: block;
   border-radius: var(--radius-box);
-  /* Single source for the caption chip's inset (G-01.4-4 gap closure — see
-     .planning/debug/G-01.4-4-maps-thumbnail-approach.md). Custom properties
+  /* Single source for the caption chip's inset (G-01.4-4 gap closure).
+     Custom properties
      inherit, so .pk-about-map-label below reads the same value for its own
      offsets and for the concentric-nesting radius calc — one declared
      number keeps both relationships honest instead of two independently
@@ -4249,9 +4233,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
 /* Dark-theme approximation (plan 01.4-12, D-13). The free keyless embed
    exposes no styling API — a real dark map needs the Maps JavaScript API
    with a style array or a cloud-styled Map ID, both of which need an API
-   key and an enabled billing account
-   (.planning/debug/resolved/G-01.4-4-maps-thumbnail-approach.md, finding
-   (c)). A CSS filter over the whole frame is the only lever available, and
+   key and an enabled billing account (G-01.4-4 debug finding (c)). A CSS
+   filter over the whole frame is the only lever available, and
    D-13 is explicit that there is no formula for tuning it — only "looks
    like a dark map", settled by eye. This IS an approximation, accepted
    knowingly: it also inverts Google's own attribution and wordmark inside
@@ -4292,8 +4275,7 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
   display: block;
 }
 
-/* Opaque, bordered, inset, single-line chip (G-01.4-2 gap closure — see
-   .planning/debug/G-01.4-2-map-thumb-coverage.md for the full diagnosis).
+/* Opaque, bordered, inset, single-line chip (G-01.4-2 gap closure).
    Was a translucent (88%-opaque color-mix) edge-to-edge band, ported from a
    sketch variant whose thumb had no image behind it — a real dense Maps
    screenshot ghosts through 12% transmittance. Fully opaque + inset from
@@ -4308,8 +4290,7 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
    variants, plan 01.4-05). An absolutely-positioned span already
    blockifies on its own.
 
-   SIZING MODEL (G-01.4-4 gap closure — see
-   .planning/debug/G-01.4-4-maps-thumbnail-approach.md). The rule above
+   SIZING MODEL (G-01.4-4 gap closure). The rule above
    still pins both `left` and `right`, which stretches an absolutely-
    positioned element to its container instead of letting it shrink-wrap —
    the band's old sizing model, kept by mistake when this rule became a
@@ -4382,9 +4363,8 @@ body:has(#about-hero.is-docked) .pk-about-cta-bar {
      {light,dark}.png) are cropped tight to their ink with zero transparent
      padding on any side — this CSS value is the ENTIRE perceived
      separation from the copy below it, where a conventionally-padded
-     lockup would have donated 50-100px of its own at this size. See
-     .planning/debug/G-01.4-3-isologo-bottom-spacing.md for the full
-     measurement. */
+     lockup would have donated 50-100px of its own at this size (G-01.4-3).
+     about_header_morph_test.exs guards the ratio. */
   --pk-about-mark-clear: 80px;
   /* Sketch 050's picked NAME_SCALE ("V3 — Confident", round 4): against the
      declared 180px mark this resolves to 24.3px, the "~25px at rest" D-02
@@ -5129,7 +5109,7 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
    INSIDE the paragraph's line box, so its horizontal position depended on
    an engine correctly excluding a float from a clipped, justified line's
    width computation. Blink measured zero overflow; WebKit/Mobile Safari
-   did not (.planning/debug/chevron-outside-text-column.md). Sketch 042's
+   did not (chevron rendered outside the text column). Sketch 042's
    round-17 crash (an interactive button nested as a flex child inside a
    webkit-box-orient paragraph) is what originally ruled this mechanism
    out, but the toggle now lives OUTSIDE the paragraph entirely (see
@@ -5825,7 +5805,7 @@ body.pk-cta-parked {
 }
 
 /* G-01.2-28 task 1 (gap-closure round 6, corrects G-01.2-25 task 1 above,
-   diagnosed in .planning/debug/lightbox-width-scrim-not-shell-width.md):
+   the lightbox scrim did not span the shell width):
    the previous round's fix was real, compiled and served — and still a
    no-op — because it only ever widened a CAP. A `max-width` can only ever
    SHRINK an element, never grow one: a plain `<img>` with no `width`
@@ -6319,8 +6299,8 @@ main.pk-boundary-collapse + .pk-footer {
   margin-top: 1.5rem;
 }
 
-/* G-01.5-5 gap closure (plan 01.5-09, 2026-09-09 —
-   .planning/debug/G-01.5-5-cierre-footer-gap.md). The shared boundary
+/* G-01.5-5 gap closure (plan 01.5-09, 2026-09-09 — gap between Cierre and
+   the footer). The shared boundary
    decision immediately above is measured CORRECT and INVISIBLE everywhere
    else it applies: the catalog index and the game detail page carry this
    exact 24px (>=481px) / 16px (<=480px) margin today and have shipped it
@@ -6356,8 +6336,8 @@ body:has(#cierre) main.pk-boundary-collapse + .pk-footer {
   margin-top: 0;
 }
 
-/* G-01.5-8 gap closure (plan 01.5-11,
-   .planning/debug/G-01.5-8-cierre-tagline-footer-grouping.md). The margin
+/* G-01.5-8 gap closure (plan 01.5-11, cierre tagline/footer grouping). The
+   margin
    rule directly above (G-01.5-5) took this boundary to 0.00px, which was
    correct for the complaint it closed and exposed a second one it did not:
    `#cierre`'s tint (`.pk-band-tint`, `background: var(--color-base-200)`)
@@ -7059,10 +7039,8 @@ body:has(#cierre) .pk-footer {
      element this rule replaces sat in flow BEFORE <footer>, which meant it
      cleared whatever came after it — the closing band, which needed no
      clearance — while leaving the footer itself, the element the bar
-     actually overlays, still covered at the real page bottom. See
-     `.planning/debug/assets/cierre-band-whitespace/mobile-390-page-bottom.png`
-     for the live-measured evidence of the bar covering the footer under the
-     old spacer.
+     actually overlays, still covered at the real page bottom (measured live
+     at 390px under the old spacer).
 
      Shape follows `body.pk-has-cta-bar` (declared far above, the detail
      page's own document-end reservation for ITS fixed bar) — that is this
@@ -7079,8 +7057,8 @@ body:has(#cierre) .pk-footer {
      exists only on the About page, so this selector needs no further
      scoping to stay page-scoped.
 
-     DRIFT HISTORY (plan 01.5-10, G-01.5-7 gap closure — .planning/debug/
-     G-01.5-7-cta-bar-background-visible.md): a hard `4.5rem` literal
+     DRIFT HISTORY (plan 01.5-10, G-01.5-7 gap closure — page background
+     visible behind the CTA bar): a hard `4.5rem` literal
      (inherited from the removed spacer) was 3px loose against the bar's
      shipped 69px height; after plan 01.5-10 grew the button to 48px the
      SAME literal became 1px TIGHT — the direction of the error flipped,

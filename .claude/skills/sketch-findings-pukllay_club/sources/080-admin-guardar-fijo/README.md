@@ -23,8 +23,8 @@ estado tampoco, y no aparece ningún control nuevo arriba.
 
 ```
 python3 -m http.server 8765          # desde la raíz del repo
-open http://127.0.0.1:8765/.planning/sketches/080-admin-guardar-fijo/index.html
-node .planning/sketches/080-admin-guardar-fijo/verify.js     # 29/29
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/080-admin-guardar-fijo/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/080-admin-guardar-fijo/verify.js     # 29/29
 ```
 
 **No quedan variantes en la página**: cada eje se borró al elegirse, que es el acuerdo de trabajo de

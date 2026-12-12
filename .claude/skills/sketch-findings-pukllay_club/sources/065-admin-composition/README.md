@@ -22,13 +22,13 @@ moves. The only thing written here is what no single sketch could own: one route
 event layer, the walk, and the phone keyboard.
 
 ```
-node .planning/sketches/065-admin-composition/build.js     # regenerate after editing 059–063
+node .claude/skills/sketch-findings-pukllay_club/sources/065-admin-composition/build.js     # regenerate after editing 059–063
 python3 -m http.server 8765 &                              # from the repo root
-node .planning/sketches/065-admin-composition/verify.js    # 468 checks
+node .claude/skills/sketch-findings-pukllay_club/sources/065-admin-composition/verify.js    # 468 checks
 ```
 
 ## How to View
-http://127.0.0.1:8765/.planning/sketches/065-admin-composition/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/065-admin-composition/index.html
 
 The top bar walks the whole thing (**▶ Siguiente**). *tools* has Tema, Vista, Rol, Datos, the game's
 Estado, BGG ok/failed and a **Teclado** switch. Tapping any field opens the simulated keyboard.
@@ -1313,10 +1313,10 @@ shape of "too big and kill balance": the page shouts three times and asks for no
 ### Verification
 
 ```
-node .planning/sketches/065-admin-composition/build.js        # checksum-stable across two runs
-node .planning/sketches/065-admin-composition/verify.js       # 610/610  (was 564)
-node .planning/sketches/063-admin-game-editor/verify.js       #  63/63
-node .planning/sketches/064-admin-button-system/audit-admin.js #  154/154  (was 106)
+node .claude/skills/sketch-findings-pukllay_club/sources/065-admin-composition/build.js        # checksum-stable across two runs
+node .claude/skills/sketch-findings-pukllay_club/sources/065-admin-composition/verify.js       # 610/610  (was 564)
+node .claude/skills/sketch-findings-pukllay_club/sources/063-admin-game-editor/verify.js       #  63/63
+node .claude/skills/sketch-findings-pukllay_club/sources/064-admin-button-system/audit-admin.js #  154/154  (was 106)
 ```
 
 New in 065: `M1`–`M6`, the census **as an assertion** — every context × role across a 14-surface walk

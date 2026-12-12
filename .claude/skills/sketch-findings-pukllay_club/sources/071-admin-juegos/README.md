@@ -29,7 +29,7 @@ are the real queue nobody can see.
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/071-admin-juegos/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/071-admin-juegos/index.html
 
 Tools (bottom-right): **Tema** · **Teclado** simulado. *(Nothing collapses since decision 17, so `Grupos` went
 too, along with every variant toggle. The `Pendientes` control went with decision 8.)*
@@ -115,7 +115,7 @@ heading are all off screen at once, leaving 11 rows with no context and the back
 - **Both** — the section heading pins under the tier, full-bleed and opaque. The "stacked" push is free: each
   heading is confined to its own section, so an arriving one evicts it.
 
-## Verification (`node .planning/sketches/071-admin-juegos/verify.js`)
+## Verification (`node .claude/skills/sketch-findings-pukllay_club/sources/071-admin-juegos/verify.js`)
 **80/80 passed**, no page errors. Highlights:
 - **Rhythm is pixel-identical to 069 raised** at 375×740: title row → field **16.0** (25.2 from the title's text
   box — 069 measures a field from the row, since its border is the visible edge), field → "Juegos del club"

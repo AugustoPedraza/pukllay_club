@@ -489,8 +489,8 @@ defmodule PukllayClubWeb.FilterModal do
   # `<input>` is used for the search box rather than `CoreComponents.input/1`,
   # which wraps its field in a fieldset this layout has no room for. Because
   # it bypasses input/1 it must carry input/1's focus:outline-hidden
-  # focus-within:outline-hidden pair by hand (G-01-7,
-  # .planning/debug/resolved/G-01-7-double-focus-ring.md), plus
+  # focus-within:outline-hidden pair by hand (G-01-7: without it the field
+  # showed a double focus ring), plus
   # focus:border-base-content because border-base-300 would otherwise pin
   # the border and leave no focus indicator.
   defp checklist(assigns) do
@@ -539,8 +539,8 @@ defmodule PukllayClubWeb.FilterModal do
   # one place") — both `facet_pill/1` and `scalar_chip/1` build their class
   # from this, so the two chip families cannot drift apart. Both families now
   # derive from the app-wide shared pill (`pk-pill`, assets/css/app.css PK
-  # CATALOG SURFACES block, G-01.2-26/27; diagnosis at
-  # .planning/debug/G-01.2-15-pill-chip-design-inconsistency.md), so this
+  # CATALOG SURFACES block, G-01.2-26/27, which unified five independently
+  # styled pill/chip surfaces), so this
   # helper's job has narrowed from "define the chip's visual contract" to
   # "choose which tone of the shared pill this state gets."
   #

@@ -2524,8 +2524,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
   # times in this codebase before either gate existed (`.pk-chip-row
   # .badge`'s G-01.2-20 color-only patch, `.pk-active-filter-chip`'s own
   # "must NEVER be merged" note, `.pk-chip`'s own "same outline-at-rest
-  # logic" note — see the diagnosis at
-  # .planning/debug/G-01.2-15-pill-chip-design-inconsistency.md), which is
+  # logic" note — the G-01.2-15 diagnosis), which is
   # why a comment alone was judged insufficient here too.
   describe "bespoke-chip drift gate (Phase 01.2 gap-closure round 3, G-01.2-27 task 3)" do
     @css_path Path.expand("../../../assets/css/app.css", __DIR__)

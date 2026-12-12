@@ -737,9 +737,9 @@ defmodule PukllayClubWeb.AboutLive do
             forgotten. A live frame renders Google's own attribution at
             Google's own native size, which is what makes the screenshot's
             legibility problem disappear rather than get engineered around.
-            See .planning/phases/01.4-ui-polish-pass-for-about-page-sketches/01.4-VERIFICATION.md
-            for the gap and .planning/debug/resolved/G-01.4-4-maps-thumbnail-approach.md
-            for the CSP finding that made the frame look infeasible. The
+            The frame only looked infeasible until the G-01.4-4 debug session
+            showed CSP frame-ancestors does not govern what this page may
+            frame (see csp.ex). The
             frame is deliberately inert (D-14): the overlay anchor below is
             the only interactive element in the box, so nobody "restores"
             pan and zoom as a courtesy.
@@ -784,8 +784,7 @@ defmodule PukllayClubWeb.AboutLive do
                 short one below lg, the long one at/above lg. lg (1024px), NOT
                 sm, is load-bearing — the parent's sm:grid-cols-2 halves this
                 card at exactly 640px, and the long caption is worst (3 wrapped
-                lines) in the 640-767px band, not at 375px. See
-                .planning/debug/G-01.4-2-map-thumb-coverage.md. --%>
+                lines) in the 640-767px band, not at 375px (G-01.4-2). --%>
                 <span class="pk-about-map-label lg:hidden">Cómo llegar ↗</span>
                 <span class="pk-about-map-label hidden lg:block">
                   Club de Emprendedores, San Salvador de Jujuy — Cómo llegar ↗

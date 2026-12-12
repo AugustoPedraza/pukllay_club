@@ -23,8 +23,8 @@ The developer's scope for the scenario, given at intake:
 
 ```
 python3 -m http.server 8765          # from the repo root
-open http://127.0.0.1:8765/.planning/sketches/076-admin-create-visibility/index.html
-node .planning/sketches/076-admin-create-visibility/verify.js     # 40/40
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/076-admin-create-visibility/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/076-admin-create-visibility/verify.js     # 40/40
 ```
 
 **The sketch opens on the decision** — `V2 Se abre ★` with `Toast «Ver» ★`. V1 and V3 are still on the page

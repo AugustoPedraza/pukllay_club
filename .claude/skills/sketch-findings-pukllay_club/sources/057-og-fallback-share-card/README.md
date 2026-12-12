@@ -16,7 +16,7 @@ background should be.
 
 ## How to View
 ```
-open .planning/sketches/057-og-fallback-share-card/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/057-og-fallback-share-card/index.html
 ```
 
 ## Variants

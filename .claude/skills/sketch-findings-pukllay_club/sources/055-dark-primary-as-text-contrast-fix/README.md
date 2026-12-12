@@ -24,7 +24,7 @@ picked from numbers alone.
 
 ## How to View
 ```
-open .planning/sketches/055-dark-primary-as-text-contrast-fix/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/055-dark-primary-as-text-contrast-fix/index.html
 ```
 
 ## Variants

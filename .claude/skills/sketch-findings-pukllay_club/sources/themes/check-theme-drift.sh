@@ -1,12 +1,12 @@
 #!/bin/sh
-# check-theme-drift.sh — verifies .planning/sketches/themes/default.css's
+# check-theme-drift.sh — verifies .claude/skills/sketch-findings-pukllay_club/sources/themes/default.css's
 # color variables stay in sync with assets/css/app.css's daisyUI light/dark
 # theme blocks (the single upstream source of the PukllayClub brand
 # palette). Also checks that default.css's two dark regions (the
 # prefers-color-scheme media query and the explicit data-theme selector)
 # agree with each other.
 #
-# Usage: .planning/sketches/themes/check-theme-drift.sh
+# Usage: .claude/skills/sketch-findings-pukllay_club/sources/themes/check-theme-drift.sh
 #
 # Exits 0 if every mapped colour pair matches (case-insensitive hex
 # compare) and both dark regions agree with each other. Exits 1 on any
@@ -17,9 +17,9 @@
 set -eu
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
-ROOT_DIR=$(cd "$SCRIPT_DIR/../../.." && pwd)
+ROOT_DIR=$(cd "$SCRIPT_DIR/../../../../.." && pwd)
 APP_CSS="$ROOT_DIR/assets/css/app.css"
-DEFAULT_CSS="$ROOT_DIR/.planning/sketches/themes/default.css"
+DEFAULT_CSS="$SCRIPT_DIR/default.css"
 
 # extract_block FILE PATTERN
 # Prints the lines from the first line matching PATTERN through the next

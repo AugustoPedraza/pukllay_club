@@ -1,7 +1,7 @@
 defmodule PukllayClub.Catalog.Slug do
   @moduledoc """
   Derives a URL slug from a `PukllayClub.Catalog.Game`'s `name`, at render
-  time — never stored on the schema (`.planning/notes/game-url-slug-format.md`:
+  time — never stored on the schema (`docs/decisions/game-url-slug-format.md`:
   id-prefix chosen over a bare stored slug specifically so a later rename
   self-heals via a 301, with no slug-history table to maintain).
 

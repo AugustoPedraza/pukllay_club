@@ -38,7 +38,7 @@
      1. D-20b declares the admin's horizontal keel as 32px, measured
         VIEWPORT-relative, on any admin page that is not `fullbleed` —
         confirmed live at 360/375/390, at rest and pinned
-        (`.planning/debug/DEBUG-juegos-horizontal-keel-three-axes.md`).
+        (`docs/diagnoses/juegos-horizontal-keel.md`).
      2. This property is only the COMPONENT HALF of that 32px. The other
         half is `Layouts.app/1`'s own `<main class="px-4 ...">`
         (`layouts.ex:637`), which every non-`fullbleed` admin page

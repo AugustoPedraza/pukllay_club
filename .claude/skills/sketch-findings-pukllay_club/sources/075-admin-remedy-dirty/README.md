@@ -5,7 +5,7 @@ question: "r1-r3 — where does the remedy live while the editor is dirty and th
 winner: null  # ninguna — la pregunta dejó de existir antes de decidirse
 tags: [admin, editor, remedy, bgg, d42, d38, d33, d44, d47, d64, d29, d40, dirty-state, palette, 079, 080, premise-change]
 rounds: 4
-status: CERRADA 2026-09-22 — el escenario se removió en vez de contestarse: los 49 juegos rotos se despublican (ver el cierre al final y `.planning/notes/staff-admin-decisions.md`). El artefacto queda como registro, 26/26.
+status: CERRADA 2026-09-22 — el escenario se removió en vez de contestarse: los 49 juegos rotos se despublican (ver el cierre al final y `docs/decisions/staff-admin-decisions.md`). El artefacto queda como registro, 26/26.
 ---
 
 # Sketch 075: the remedy while dirty
@@ -24,8 +24,8 @@ The slice decision 42 deferred on purpose:
 
 ```
 python3 -m http.server 8765          # from the repo root
-open http://127.0.0.1:8765/.planning/sketches/075-admin-remedy-dirty/index.html
-node .planning/sketches/075-admin-remedy-dirty/verify.js     # 26/26
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/075-admin-remedy-dirty/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/075-admin-remedy-dirty/verify.js     # 26/26
 ```
 
 On screen: **HOY · 079+080** (the shipping chrome — the baseline every negative test is written
@@ -602,7 +602,7 @@ an **empty list**, not an error (`enrichment.ex:99`). Deleting would have remove
 catalog, possibly over an enrichment bug.
 
 **Decided instead: the 49 are unpublished, not deleted.** Full rationale and counts in
-`.planning/notes/staff-admin-decisions.md` § *Los 49 sin datos de BGG*.
+`docs/decisions/staff-admin-decisions.md` § *Los 49 sin datos de BGG*.
 
 ### Why that closes this sketch rather than just narrowing it
 

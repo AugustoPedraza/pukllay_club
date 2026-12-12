@@ -5,7 +5,7 @@ defmodule PukllayClubWeb.SEOTagsTest do
   link-preview crawler (WhatsApp) needs — the identifying
   `property=`/`name=`/`rel=` attribute must be the first attribute after
   the tag name, with nothing interposed. See
-  `.planning/debug/whatsapp-og-image-preview.md` for the confirmed root
+  `docs/diagnoses/whatsapp-og-image-preview.md` for the confirmed root
   cause this test suite guards against recurring.
   """
 

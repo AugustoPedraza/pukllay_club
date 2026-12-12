@@ -17,7 +17,7 @@ defmodule PukllayClubWeb.SentryScrubber do
   (a whole-function clause mismatch always does) and said nothing about which
   event actually failed. Diagnosing it took a full enumeration of every event
   the page can dispatch plus a read of LiveView's shipped client source; see
-  `.planning/debug/resolved/catalog-show-no-clause.md`. A breadcrumb carrying
+  `docs/diagnoses/catalog-show-no-clause.md`. A breadcrumb carrying
   the event name and the param *keys* would have answered it in seconds.
 
   ## Why the default scrubber is not enough

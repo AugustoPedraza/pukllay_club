@@ -4,8 +4,8 @@ defmodule PukllayClubWeb.AdminComponentsTest do
   from. Grows across plans 01.8.2-07 (Task 1: `action/1`) and its own later
   tasks (`field/1`, `section_panel/1`, `form_label/1`, `list_section_label/1`,
   `list_row/1`, `editable_row/1`, `status_dot/1`, `kind_tag/1`,
-  `count_pill/1`). Ports the A-series checks from
-  `.planning/sketches/064-admin-button-system/audit-admin.js` that are
+  `count_pill/1`). Ports the A-series checks from sketch 064's
+  `audit-admin.js` (the admin button-system audit) that are
   expressible against rendered markup (no headless browser here); the
   geometry-only checks that need a real computed style go to plan
   01.8.2-12's CDP harness instead.

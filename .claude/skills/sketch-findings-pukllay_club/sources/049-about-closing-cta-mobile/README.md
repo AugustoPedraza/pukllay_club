@@ -27,7 +27,7 @@ widen — flagged as a question, not a bug.
 
 ## How to View
 ```
-open .planning/sketches/049-about-closing-cta-mobile/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/049-about-closing-cta-mobile/index.html
 ```
 
 ## Winner: A — Single CTA

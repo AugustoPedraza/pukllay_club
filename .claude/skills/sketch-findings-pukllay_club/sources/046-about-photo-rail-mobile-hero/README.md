@@ -20,7 +20,7 @@ something a mockup can resolve.
 
 ## How to View
 ```
-open .planning/sketches/046-about-photo-rail-mobile-hero/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/046-about-photo-rail-mobile-hero/index.html
 ```
 
 ## Variants (carousel autoplay)

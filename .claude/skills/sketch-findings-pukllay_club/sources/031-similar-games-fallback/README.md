@@ -11,7 +11,7 @@ tags: [detail, similar-games, shelf, copy, gap-closure]
 ## Design Question
 UAT gap G-01.2-7: "1-2 isn't acceptable. This 'juegos similares' must to be fulled. Maybe this
 could be 'otras sugerencias' (otras opciones que te van a encantar)." Root-cause diagnosis
-(`.planning/debug/G-01.2-7-similar-games-rail.md`) confirmed `Catalog.similar_games/1` has no
+(debug session `G-01.2-7-similar-games-rail`) confirmed `Catalog.similar_games/1` has no
 fallback/widening logic today — a deliberate, documented UI-SPEC backstop, not a bug — and with
 the current catalog's real weight-band sizes (46/179/183 games) a literal 1-2-card rail cannot
 happen today; this is a forward-looking guarantee request. The query-layer fix (widening the pool)
@@ -19,7 +19,7 @@ is out of scope here — this sketch explores the visual/copy question: how shou
 communicate when it's true same-band similarity vs. a broadened suggestion pool?
 
 ## How to View
-open .planning/sketches/031-similar-games-fallback/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/031-similar-games-fallback/index.html
 
 Toggle "Simular banda dispersa" to preview the widened-pool state.
 

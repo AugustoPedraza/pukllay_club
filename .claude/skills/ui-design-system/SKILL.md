@@ -83,7 +83,7 @@ Inter, with Bebas reserved only for the editor's game name (D-26).
 Theme names are locked to `light`/`dark` — renaming breaks four hardcoded copies
 (`assets/js/theme.js`, `layouts.ex`'s `data-theme` variants + `data-phx-theme` attrs, `app.css`'s
 `@custom-variant dark`, `layouts_test.exs`) and strands any visitor with a saved `phx:theme` in
-localStorage. Sketch themes under `.planning/sketches/themes/` mirror `app.css` via the mapping
+localStorage. Sketch themes under `.claude/skills/sketch-findings-pukllay_club/sources/themes/` mirror `app.css` via the mapping
 table in `default.css`, checked by `check-theme-drift.sh`.
 
 ### Hit-target minimum
@@ -109,7 +109,7 @@ skill routes to that authority; it does not restate it:
 - `references/admin-estantes.md` — Estantes/Pendientes/Administrar estantes
 - `references/admin-web-destacados.md` — the Web/destacados admin page
 
-**Token authority:** `.planning/phases/01.8.2-admin-ui-ux-redesign/01.8.2-TOKENS.md` — the
+**Token authority:** `docs/decisions/admin-tokens.md` — the
 reconciled table every admin colour reference resolves against. Reference the tokens it lands
 (`--color-surface`, `--color-surface-2`, `--val`, `--stroke`) directly; do not re-derive a value
 that table already fates.

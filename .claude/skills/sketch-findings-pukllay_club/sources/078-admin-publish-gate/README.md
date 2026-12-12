@@ -22,8 +22,8 @@ The developer's scope, given at intake:
 
 ```
 python3 -m http.server 8765          # from the repo root
-open http://127.0.0.1:8765/.planning/sketches/078-admin-publish-gate/index.html
-node .planning/sketches/078-admin-publish-gate/verify.js     # 17/17
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/078-admin-publish-gate/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/078-admin-publish-gate/verify.js     # 17/17
 ```
 
 **El paseo**: `1 · Agregar 207330` → `2 · llegan los datos` → `3 · abrir el borrador` → `4 · poner el nivel`

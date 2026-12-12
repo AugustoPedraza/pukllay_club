@@ -9,8 +9,7 @@ permissions:
 
 jobs:
   changes:
-    # Docs-only pushes (.planning/, .claude/, docs/, any *.md — roughly 590
-    # tracked files) must never trigger a full Elixir release build + Kamal
+    # Docs-only pushes (.claude/, docs/, any *.md) must never trigger a full Elixir release build + Kamal
     # deploy, since the Dockerfile's COPY list (mix.exs, mix.lock, config,
     # priv, lib, assets, rel, docker-entrypoint) never touches those paths —
     # a documentation change provably cannot alter the built image. This job
@@ -52,23 +51,22 @@ jobs:
         continue-on-error: true
         with:
           # Default quantifier `some` ORs the negations below, so e.g. a
-          # `.planning/*.md` file would satisfy "not under .claude" and get
+          # `docs/*.md` file would satisfy "not under .claude" and get
           # classified as code. `every` requires a file to be simultaneously
-          # not markdown, not under .planning, not under .claude, and not
-          # under docs to count as code — the correct AND-of-negations
-          # "anything that isn't documentation" semantics.
+          # not markdown, not under .claude, and not under docs to count as
+          # code — the correct AND-of-negations "anything that isn't
+          # documentation" semantics.
           predicate-quantifier: 'every'
           # Deny-list of documentation paths, deliberately not an allow-list
           # of code paths, so any new source directory added later defaults
-          # to being treated as code (safe direction). `ideas.txt`, `.gsd/`,
-          # and `.github/**` are intentionally NOT in this list and will
+          # to being treated as code (safe direction). `ideas.txt` and
+          # `.github/**` are intentionally NOT in this list and will
           # keep triggering deploys — conservative by design, not an
           # oversight.
           filters: |
             code:
               - '!**/*.md'
               - '!*.md'
-              - '!.planning/**'
               - '!.claude/**'
               - '!docs/**'
 

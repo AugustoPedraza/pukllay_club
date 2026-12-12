@@ -24,7 +24,7 @@ manually and doesn't go through `.pk-band-inner`). The fix is a shared-class cha
 
 ## How to View
 ```
-open .planning/sketches/048-about-faq-contacto/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/048-about-faq-contacto/index.html
 ```
 
 ## Process

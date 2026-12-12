@@ -28,10 +28,10 @@ A fourth tab, "Today (current)", reproduces the exact shipped bar for direct com
 
 ## How to View
 ```
-open .planning/sketches/052-about-mobile-cta-alternatives/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/052-about-mobile-cta-alternatives/index.html
 ```
 (File-protocol previews are blocked in some browser setups — if it opens blank, serve the
-`.planning/sketches/` directory with any static file server and open it over `http://`.)
+`.claude/skills/sketch-findings-pukllay_club/sources/` directory with any static file server and open it over `http://`.)
 
 Toggle 🌙/☀ in the bottom-right toolbar to check both themes. Each frame is independently
 scrollable — the bar always stays pinned to the frame's own bottom edge, mirroring the real

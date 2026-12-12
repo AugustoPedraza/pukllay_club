@@ -29,8 +29,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   selection when it opens and never synced back when it closes —
   navigating inside the open lightbox must never move the page's own
   poster image, thumbnail border or dot underneath it (G-01.2-25,
-  diagnosed in
-  `.planning/debug/G-01.2-16-lightbox-scrim-width-carousel-sync.md`). This
+  originally diagnosed as G-01.2-16). This
   supersedes the earlier "there is a single guarded image-selection path,
   not a second one" contract (T-01.1-16, 01.1-04): that contract literally
   shared ONE assign between the page and the lightbox, which is exactly
@@ -326,7 +325,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # back to `%{"nombre" => name}` to match the input's name attribute —
   # that mismatch crashed the LiveView on every blur in prod (Sentry
   # ELIXIR-1, diagnosed in
-  # `.planning/debug/resolved/catalog-show-no-clause.md`), and `mix test`
+  # `docs/diagnoses/catalog-show-no-clause.md`), and `mix test`
   # cannot catch it from markup alone: LiveViewTest builds the params map
   # in the test process and never runs `extractMeta`, so only a test that
   # pins this exact payload shape (catalog_show_test.exs) guards it.

@@ -53,11 +53,6 @@ npm-debug.log
 /priv/plts/*.plt
 /priv/plts/*.plt.hash
 
-# GSD workflow runtime state — ephemeral per-session lock/sentinel files,
-# not project content.
-/.gsd/
-/.planning/milestone.lock
-
 # Guard against esbuild/tailwind binaries landing at the repo root. The Mix
 # tasks resolve their binary under /_build/ (already ignored above) since no
 # `path:` override is set in config/config.exs — a copy at the root is always

@@ -11,7 +11,7 @@ tags: [feedback, offline, banner, connection, gap-closure]
 ## Design Question
 UAT gap G-01.2-8: "There is a weird floating card at the top — 'Something went wrong! Attempting
 to reconnect' — This must to follow our visual identity." Root-cause diagnosis
-(`.planning/debug/G-01.2-8-offline-retry-banner.md`) confirmed the app's `flash_group/1` connection
+(debug session `G-01.2-8-offline-retry-banner`) confirmed the app's `flash_group/1` connection
 banner (`#client-error`/`#server-error`) is verbatim, untouched `phx.new` scaffolding: a stock
 daisyUI `toast-top toast-end` overlay, unstyled with any `pk-*` class, and in un-translated English
 even though every other string in the app is Spanish. This sketch explores a branded, Spanish
@@ -19,7 +19,7 @@ replacement — the surface that renders on a genuine websocket transport discon
 the existing scoped `:more_error` inline retry-line, which only handles a live query-level failure).
 
 ## How to View
-open .planning/sketches/030-connection-lost-banner/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/030-connection-lost-banner/index.html
 
 Click "Simular desconexión" to preview the disconnected state.
 

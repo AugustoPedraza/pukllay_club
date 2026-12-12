@@ -226,5 +226,5 @@ Tokens and variant D synthesized from sketch: 006 (source file in `sources/006-m
 Selection rules, amplitude thresholds, the from-rest rule, the preconditions and the verification
 method were established by five debug sessions — `category-menu-scroll-animation`,
 `catalog-preview-modal-jump`, `carousel-scroll-easing-jump`, `reduced-motion-order-bug` and
-`mobile-search-expand-jump` — and are recorded in full in `.planning/debug/knowledge-base.md`.
+`mobile-search-expand-jump` — and are recorded in full in `docs/diagnoses/debug-knowledge-base.md`.
 Enforced by `test/pukllay_club_web/motion_rhythm_test.exs`.

@@ -18,7 +18,7 @@ Sketch 033 already picked the scrim treatment (winner A, Fixed Dark Scrim) but e
 one thing as an **unresolved open question, deferred to implementation**: "at desktop widths, with
 the image capped to `min(90vw, 42rem)`, the edge-anchored arrows can sit far from the image itself
 ... not confirmed as correct." That's exactly where the round-3 bug landed — the round-3 diagnosis
-(`.planning/debug/G-01.2-16-lightbox-scrim-width-carousel-sync.md`) confirmed the scrim itself
+(debug session `G-01.2-16-lightbox-scrim-width-carousel-sync`) confirmed the scrim itself
 composites correctly (verified pixel-by-pixel across 5 viewports); the actual defect is
 `.pk-lightbox-img`'s standalone `min(90vw, 60rem)` cap never reading the shell's own content
 width, which is what made the photo look small and "unobscured" in a sea of scrim.
@@ -34,7 +34,7 @@ existing z-index pattern extended to both chevrons. Mobile chevron z-index fix (
 behind the image due to DOM order + `z-index:auto`) applied identically in every variant.
 
 ## How to View
-open .planning/sketches/038-lightbox-shell-width/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/038-lightbox-shell-width/index.html
 
 Each variant shows both a desktop (~1280px) and mobile (390px) frame stacked, so the arrow
 placement can be judged at both extremes at once. Toggle 🌙/☀ to check both themes.

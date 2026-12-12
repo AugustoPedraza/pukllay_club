@@ -292,7 +292,7 @@ defmodule PukllayClub.Catalog.Game do
 end
 
 # THE single canonical param for this schema (quick task 260913-2x6, see
-# `.planning/notes/game-url-slug-format.md`): every `~p"/juegos/#{game}"`
+# `docs/decisions/game-url-slug-format.md`): every `~p"/juegos/#{game}"`
 # call site (GameCard/GamePreview detail links, `SEO.canonical_url/1`,
 # `SitemapController`, the detail page's share control) picks this up
 # automatically via `Phoenix.Param.to_param/1`, and

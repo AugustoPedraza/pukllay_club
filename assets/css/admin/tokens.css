@@ -1,7 +1,7 @@
 /* Admin-scoped design tokens (D-33, D-34, D-19o).
    Every value declared below is traced to a real shipped `--color-*`/
    `--pk-ramp-*` token or a measured contrast figure in
-   `.planning/phases/01.8.2-admin-ui-ux-redesign/01.8.2-TOKENS.md` — that
+   `docs/decisions/admin-tokens.md` — that
    file is the value authority; this stylesheet only transcribes it. Do not
    add a token here that isn't in that table's LAND set, and never re-add
    a property that table marks DISCARD as a sketch-local invention.

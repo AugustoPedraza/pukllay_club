@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Zero-dependency Node CDP probe for the Contacto card's Google Maps embed
-// (G-01.4-5 gap closure, plan 01.4-12 — see 01.4-VERIFICATION.md and
-// .planning/debug/resolved/G-01.4-4-maps-thumbnail-approach.md). This is an
+// (G-01.4-5 gap closure, plan 01.4-12, building on the G-01.4-4 CSP
+// finding). This is an
 // EMBED oracle, not an attribution-crop oracle: what it checks is whether a
 // live, keyless google.com/maps/embed?pb= iframe actually loads under this
 // app's Content-Security-Policy, in a real browser, whose whole point is
