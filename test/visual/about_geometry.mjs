@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Zero-dependency Node CDP probe for the About page's vertical rhythm
-// (G-01.5-2 gap closure, plan 01.5-06 — see 01.5-06-SUMMARY.md and
-// .planning/debug/inter-band-whitespace-gap.md). This is a GEOMETRIC
+// (G-01.5-2 gap closure, plan 01.5-06 — whitespace between bands). This is
+// a GEOMETRIC
 // oracle, not a CSS-source/class-attribute oracle: every test this phase
 // shipped for band appearance (the D-14 describe block in
 // about_live_test.exs) asserts the bands have the right COLOURS or CLASSES.
@@ -25,8 +25,8 @@
 // one more check function appended to `CHECKS` — neither needs to touch the
 // sweep loop, the dev-server/Chrome lifecycle, or the CDP client below.
 //
-// Plan 01.5-07 (G-01.5-3 items 3a/3b — .planning/debug/cierre-band-
-// whitespace.md) added the HEIGHTS axis to the sweep (the width x theme
+// Plan 01.5-07 (G-01.5-3 items 3a/3b — whitespace around the Cierre band)
+// added the HEIGHTS axis to the sweep (the width x theme
 // sweep alone, at a single fixed 900px height, cannot observe the Cierre
 // gap-evenness defect — the diagnosis proved the asymmetry is invariant to
 // HEIGHT, so a single-height sweep would under-test it) and three checks:
@@ -902,8 +902,8 @@ function checkCierreNoWrap(measured, ctx) {
   return []
 }
 
-// Plan 01.5-09 (G-01.5-6 gap closure, 2026-09-09 —
-// .planning/debug/G-01.5-6-cierre-top-bottom-whitespace.md). The prior
+// Plan 01.5-09 (G-01.5-6 gap closure, 2026-09-09 — whitespace above and
+// below Cierre). The prior
 // oracle here (CIERRE_DESKTOP_GAP_TARGET_PX, deleted) hard-coded 128 —
 // "matches app.css's padding-block" was its own comment — so it asserted
 // the presence of exactly the value under complaint and failed on any
@@ -1031,7 +1031,7 @@ function isTransparentBackground(bg) {
 // footer paint the identical token, it REQUIRED them to be flush — and on
 // the shipped tree that was exactly true (surfacesMatch, distance 0.00), so
 // it returned clean instead of failing
-// (.planning/debug/G-01.5-8-cierre-tagline-footer-grouping.md, E-09). Plan
+// (G-01.5-8 debug session, finding E-09). Plan
 // 01.5-11 rewrites it into the three-way rule the design actually needs,
 // in the SAME change as the fill fix that flips `surfacesMatch` to false —
 // a bare inversion of the old branch, done separately, would silently drop

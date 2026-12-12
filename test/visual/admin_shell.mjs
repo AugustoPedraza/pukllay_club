@@ -1201,7 +1201,7 @@ function round2(n) {
 // G-01.8.3-4b asks whether the body shares its header's inset (keel); this
 // asks whether a GESTURE can move what is behind (lock) — three independent
 // questions about the same overlay. See
-// `.planning/debug/DEBUG-admin-sheet-modal-contract.md` for the full
+// `docs/diagnoses/admin-sheet-modal-contract.md` for the full
 // diagnosis this walk re-proves against the fix, and `test/visual/
 // README.md`'s rule 8 for why every scroll assertion here carries its own
 // closed-state positive control.
@@ -1390,8 +1390,8 @@ async function checkOverlayScrollLockRow({ client, baseUrl, row, fail, log: logF
   // will use, run here with the sheet still closed. Retried once on its
   // own (2 attempts total) before test 0 is allowed to fail: `/admin/
   // juegos` carries the PRE-EXISTING, already-documented `admin_list.js`
-  // pinned-band timing race (`.planning/WINDOWS.md` entry #36, plan 01.8.3-
-  // 11/12's own recorded flake) which intermittently absorbs a wheel event
+  // pinned-band timing race (WINDOWS #36, plan 01.8.3-11/12's own recorded
+  // flake) which intermittently absorbs a wheel event
   // into its own growth-deferral mechanism instead of the document scroll —
   // not a defect in the lock this plan closes, and not something this task
   // has standing to fix. A bounded retry of the SANITY CHECK only (never
@@ -1807,7 +1807,7 @@ async function checkOverlayScrollLockTeardown({ client, baseUrl }) {
 // active element inside the close-class mutation microtask is still the
 // sheet's own close control (or a dialog's Cancelar), not `body`, so the
 // restore is skipped and focus silently settles to `body` at the next style
-// recalc (`.planning/debug/DEBUG-admin-sheet-modal-contract.md`'s own
+// recalc (`docs/diagnoses/admin-sheet-modal-contract.md`'s own
 // measurement).
 //
 // Drives ONLY real input — real clicks via `clickCenterOf`, a real Escape

@@ -25,7 +25,7 @@ This sketch applies 061's decisions to all of them and tests the one open questi
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/062-admin-list-rows/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/062-admin-list-rows/index.html
 
 Top bar: variant (A/B) plus "Ir a" jump links to each screen. Tools (bottom-left): theme, phone/desktop, role,
 **Datos: Con pendientes / Todo al día** (empty states), **Simular → Error al guardar** (the next assign fails).

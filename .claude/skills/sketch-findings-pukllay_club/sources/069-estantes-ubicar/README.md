@@ -14,7 +14,7 @@ status: DECIDIDO 2026-09-22 — sin variantes en la página, 68 decisiones en no
 
 El desarrollador reinició la UI de estantes después de la 068 (*"Let's start over all of this UI. Ask the
 question and I'll let you know. Be sure to focus only on that UI."*). **Cada elección de esta página la tomó
-él, de a una pregunta por vez**, y están numeradas 1–68 en `.planning/notes/estante-ui-restart.md`. Este
+él, de a una pregunta por vez**, y están numeradas 1–68 en `.claude/skills/sketch-findings-pukllay_club/references/decisions/estante-ui-restart.md`. Este
 sketch las dibuja: **no hay variantes en la página**, porque cada ronda terminó con las perdedoras borradas.
 
 Reemplaza todo lo que 065 R8 y 066 dibujaron para estantes (UNA página Estantes, master/detail, barra de
@@ -26,7 +26,7 @@ borrada.
 
 ```
 python3 -m http.server 8765          # desde la raíz del repo
-open http://127.0.0.1:8765/.planning/sketches/069-estantes-ubicar/index.html
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/069-estantes-ubicar/index.html
 ```
 
 Página suelta: sólo la UI de estantes. El header y la barra de pestañas son contexto y no hacen nada.

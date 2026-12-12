@@ -14,7 +14,7 @@ and wanted "Qué hacemos" to link into "Juntadas".
 
 ## How to View
 ```
-open .planning/sketches/047-about-content-bands/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/047-about-content-bands/index.html
 ```
 
 ## Process

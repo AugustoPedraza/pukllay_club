@@ -418,8 +418,8 @@ defmodule PukllayClubWeb.Plugs.GameSEOTest do
   # (config/config.exs:31, Phoenix.LiveView.ColocatedCSS) interposing before
   # the identifying key. That loosening is exactly what let production keep
   # serving markup WhatsApp's strict link-preview parser cannot read while
-  # this whole suite stayed green (G-01.8-3, .planning/debug/whatsapp-og-
-  # image-preview.md). Task 1 of this plan removed the phx-r stamping at the
+  # this whole suite stayed green (G-01.8-3,
+  # docs/diagnoses/whatsapp-og-image-preview.md). Task 1 of this plan removed the phx-r stamping at the
   # source (seo_tags.ex is no longer a HEEx template), so the strict form is
   # now both correct and enforceable — reintroducing an interposed attribute
   # must fail this suite loudly, not pass silently.

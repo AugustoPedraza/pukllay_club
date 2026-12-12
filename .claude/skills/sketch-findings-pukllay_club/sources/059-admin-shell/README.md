@@ -23,7 +23,7 @@ adding games by BGG ID.
 ## How to View
 Serve the repo root (fonts/logo load via relative paths), e.g.
 `python3 -m http.server 8765` then open
-http://127.0.0.1:8765/.planning/sketches/059-admin-shell/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/059-admin-shell/index.html
 
 Top bar: switch variant and state (Admin / public site while signed in / signed out). Bottom-right
 tools: theme, phone/desktop, owner vs staff role (Staff entry is owner-only).

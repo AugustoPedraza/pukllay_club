@@ -11,14 +11,14 @@ tags: [catalog, filter, chips, resultados, gap-closure]
 ## Design Question
 UAT gaps G-01.2-3/G-01.2-4 (sub-issue B): "Resultados shows something but there aren't any
 affordance about which filters are been applied." Root-cause diagnosis
-(`.planning/debug/G-01.2-3-4-search-reopen-filter-modal.md`) confirmed this is a pure missing-
+(debug session `G-01.2-3-4-search-reopen-filter-modal`) confirmed this is a pure missing-
 feature gap — `index.ex:691-697`'s Resultados header renders only a heading and a result count,
 with no chip/summary UI anywhere reflecting active filter state (the one existing proxy, a numeric
 badge on the filter trigger, is itself trapped inside the broken collapsible search region covered
 by a separate fix). This sketch explores what a removable active-filters chip row looks like.
 
 ## How to View
-open .planning/sketches/029-active-filters-chip-row/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/029-active-filters-chip-row/index.html
 
 Click a chip's × to see the remove interaction.
 

@@ -32,7 +32,7 @@ in code (title-echo excluded from flow while hidden; bottom collapsed to one sha
 only differ in the resulting total gap size, which is the actual design question here.
 
 ## How to View
-open .planning/sketches/035-detail-page-rhythm/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/035-detail-page-rhythm/index.html
 
 The dashed columns mark the gap being measured at each tab. Numbers in the tab labels are the
 TOTAL gap after the fix, not a value to add on top of what exists today.

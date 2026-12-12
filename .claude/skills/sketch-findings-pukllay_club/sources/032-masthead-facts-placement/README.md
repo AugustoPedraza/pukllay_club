@@ -40,7 +40,7 @@ lightbox's contrast (033), and section-to-section whitespace rhythm (035) — th
 tags/weight-badge/chip rows below the divider render unchanged from production.
 
 ## How to View
-open .planning/sketches/032-masthead-facts-placement/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/032-masthead-facts-placement/index.html
 
 Widen/narrow the real browser window past 768px to see the desktop⇄mobile swap — use real window
 resizing or devtools device emulation, not the toolbar's viewport buttons alone (see sketch 005's

@@ -57,7 +57,7 @@ defmodule PukllayClubWeb do
       # carried. Without it a whole-function clause mismatch only ever names
       # the module's first clause — the exact dead end that made Sentry
       # ELIXIR-1 expensive to diagnose (see
-      # `.planning/debug/resolved/catalog-show-no-clause.md`).
+      # `docs/diagnoses/catalog-show-no-clause.md`).
       #
       # The custom scrubber is not optional: Sentry's default only redacts
       # credential-shaped keys (`password`/`passwd`/`secret`), and this app's

@@ -163,8 +163,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
     end
   end
 
-  # G-01.5-5 gap closure (plan 01.5-09,
-  # .planning/debug/G-01.5-5-cierre-footer-gap.md): the shared
+  # G-01.5-5 gap closure (plan 01.5-09, gap between #cierre and the
+  # footer): the shared
   # `main.pk-bottom-collapse/pk-boundary-collapse + .pk-footer` rules above
   # are correct everywhere except this one page, where #cierre's own tint
   # paints the identical token the footer paints. Both halves of the
@@ -472,7 +472,7 @@ defmodule PukllayClubWeb.AboutLiveTest do
       refute about_live_source =~ "maps.app.goo.gl"
     end
 
-    # G-01.4-2 gap closure (see .planning/debug/G-01.4-2-map-thumb-coverage.md):
+    # G-01.4-2 gap closure (the caption covered most of the map thumbnail):
     # the long (desktop) caption shipped unconditionally at every viewport,
     # wrapping to 2-3 lines and swallowing up to 74.9% of the thumbnail in
     # the 640-767px two-column band. Sketch 048's own short mobile caption
@@ -521,8 +521,7 @@ defmodule PukllayClubWeb.AboutLiveTest do
                "variants (this file's own top-of-file hazard note)."
     end
 
-    # G-01.4-4 gap closure (see
-    # .planning/debug/G-01.4-4-maps-thumbnail-approach.md): 01.4-07 changed
+    # G-01.4-4 gap closure (map attribution chip): 01.4-07 changed
     # .pk-about-map-label's STYLING from a full-bleed band to a bordered
     # chip but kept the band's `left`/`right` pinning, so the chip stretched
     # to its container instead of shrink-wrapping to its own text — 177.7px
@@ -572,7 +571,7 @@ defmodule PukllayClubWeb.AboutLiveTest do
       assert body =~ "min-height",
              "Expected .pk-about-map-thumb to declare a min-height floor — aspect-ratio alone " <>
                "lets the box collapse to 93px tall in the 640-767px two-column band " <>
-               "(G-01.4-2, see .planning/debug/G-01.4-2-map-thumb-coverage.md)."
+               "(G-01.4-2)."
     end
 
     # Plan 01.4-12 (D-11/D-14): the facade's anchor was `.pk-about-map-thumb`
@@ -1153,8 +1152,7 @@ defmodule PukllayClubWeb.AboutLiveTest do
     end
   end
 
-  # G-01.5-8 gap closure (plan 01.5-11,
-  # .planning/debug/G-01.5-8-cierre-tagline-footer-grouping.md), second
+  # G-01.5-8 gap closure (plan 01.5-11, cierre tagline/footer grouping), second
   # lever's source guard. `.pk-about-eyebrow` and `.pk-footer-meta`
   # independently declare the same font-size/color pair, 475 lines apart in
   # app.css, because they express the same "de-emphasised meta" role —
@@ -1217,8 +1215,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
     end
   end
 
-  # Plan 01.5-13 (G-01.5-10 gap closure —
-  # .planning/debug/G-01.5-10-mobile-cierre-heading-tagline-balance.md):
+  # Plan 01.5-13 (G-01.5-10 gap closure — mobile cierre heading/tagline
+  # balance):
   # source guard for #cierre's mobile COUNTERPART to the >=640px block above
   # (padding-block: 5rem; #cierre h2's clamp(2rem, 4vw, 3rem)).
   # test/visual/about_geometry.mjs has its own runtime checks for the
@@ -1366,8 +1364,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
 
   # Plan 01.5-03, Task 3 (D-10) shipped Cierre as a full-viewport moment on
   # desktop, compensated against the header's own live published height.
-  # REVISED by plan 01.5-07 (G-01.5-3 items 3a/3b —
-  # .planning/debug/cierre-band-whitespace.md): the header-height
+  # REVISED by plan 01.5-07 (G-01.5-3 items 3a/3b — whitespace around the
+  # cierre band): the header-height
   # compensation was removed (D-14 painted the band the header's own tint,
   # so the header no longer visually eats the band's top edge and the
   # compensation was silently shifting the gap split by one header height),
@@ -1553,8 +1551,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
       assert clearance_body =~ ~r/padding-bottom\s*:\s*\S/
     end
 
-    # G-01.5-7 gap closure (plan 01.5-10 —
-    # .planning/debug/G-01.5-7-cta-bar-background-visible.md): the inherited
+    # G-01.5-7 gap closure (plan 01.5-10 — page background visible behind
+    # the mobile CTA bar): the inherited
     # `4.5rem` literal was 3px loose against the bar's shipped 69px height
     # and became 1px TIGHT the moment plan 01.5-10's Task 1 grew the Sumate
     # button to 48px — a hard literal pinned against a content-derived
@@ -1689,8 +1687,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
                "page gutter, not just the wrapper's own box."
     end
 
-    # G-01.5-7 gap closure (plan 01.5-10 —
-    # .planning/debug/G-01.5-7-cta-bar-background-visible.md): no gate in
+    # G-01.5-7 gap closure (plan 01.5-10 — page background visible behind
+    # the mobile CTA bar): no gate in
     # this repo can observe a RENDERED colour (about_geometry.mjs is a
     # geometric oracle only, and check-theme-drift.sh is colour-scoped to a
     # different comparison entirely), so a source-level assertion on the two
@@ -2034,8 +2032,8 @@ defmodule PukllayClubWeb.AboutLiveTest do
                "treatment stays a one-off highlight, not also tinted."
     end
 
-    # G-01.5-2 gap closure (.planning/debug/inter-band-whitespace-gap.md,
-    # plan 01.5-06): the shared shell's `space-y-4` wrapper (layouts.ex:670)
+    # G-01.5-2 gap closure (whitespace between bands, plan 01.5-06): the
+    # shared shell's `space-y-4` wrapper (layouts.ex:670)
     # puts 16px of margin-block-end on every non-last direct child, which on
     # the About page are these `.pk-band` sections — producing a visible
     # whitespace strip at all four band-to-band boundaries. This is a
@@ -2060,7 +2058,7 @@ defmodule PukllayClubWeb.AboutLiveTest do
                "margin-block-end on every non-last direct child — on the About page those " <>
                "children are the .pk-band sections themselves, producing a visible whitespace " <>
                "strip at all four band-to-band boundaries (fotos->tint, tint->faq, faq->plain, " <>
-               "plain->cierre; see .planning/debug/inter-band-whitespace-gap.md). This zero is " <>
+               "plain->cierre; G-01.5-2). This zero is " <>
                "load-bearing, not a redundant reset — do not delete it as dead CSS."
     end
   end

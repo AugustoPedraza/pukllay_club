@@ -49,7 +49,7 @@ Facebook Sharing Debugger, Twitter Card Validator, or Google Rich Results Test d
 substitute for this — those parsers are tolerant of markup a strict crawler (WhatsApp) rejects,
 which is exactly how G-01.8-3 (an attribute interposed before `property=`/`name=`, from LiveView's
 `phx-r` root-tag stamping) shipped to production while every one of those three validators passed.
-See `.planning/debug/whatsapp-og-image-preview.md` for the full diagnosis.
+See `docs/diagnoses/whatsapp-og-image-preview.md` for the full diagnosis.
 
 ## Domain & DNS
 
@@ -129,9 +129,8 @@ production migration on the existing Patchwork pair;
 `test/pukllay_club/catalog/bgg_editions_test.exs` guards this.
 
 The one-time restore that originally populated production's `games` table (01.7 D-01/D-03) remains
-a historical record only — see
-`.planning/phases/01.7-production-catalog-data-security-hardening-inserted/01.7-SEED-RESTORE.md`
-for the actual commands, including the lesson any future manual restore must not skip: verify the
+a historical record only — see `docs/runbooks/production-seed-restore.md` for the actual
+commands, including the lesson any future manual restore must not skip: verify the
 dump's own `setval` line actually restored `games_id_seq` before trusting the restore, since a
 skipped check doesn't fail at restore time — it fails later, as a primary-key collision on the next
 write.

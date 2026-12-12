@@ -16,10 +16,10 @@ developer found unclear; this sketch starts from the job instead.
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/067-estante-read/index.html → **Estantes** → any estante.
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/067-estante-read/index.html → **Estantes** → any estante.
 *tools → Leer (067)* switches **A**, **B** and **C** (065's rail, for comparison only).
 
-Generated: `node .planning/sketches/067-estante-read/build.js` takes 066's built page (065 + master/detail +
+Generated: `node .claude/skills/sketch-findings-pukllay_club/sources/067-estante-read/build.js` takes 066's built page (065 + master/detail +
 D-19 chrome) and replaces only the Estantes list and the estante page (`page.js`, `page.css`, `games.js`).
 
 ## The fixture is the club, not an invention

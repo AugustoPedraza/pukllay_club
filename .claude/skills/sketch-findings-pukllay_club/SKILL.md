@@ -99,7 +99,7 @@ therefore appear only in the **What to Avoid** sections of the files that replac
 
 **Sketch 075 is closed with no winner**, and it still changed the product: the broken-BGG-game
 scenario was removed rather than designed for. The 49 games with no/bad BGG id become **drafts, not
-deletions** (`.planning/notes/staff-admin-decisions.md`). A draft is not on the web, so d38's
+deletions** (`docs/decisions/staff-admin-decisions.md`). A draft is not on the web, so d38's
 accusation copy *«Se está viendo así en la web»* **must not ship on one** — the single easiest thing
 for a build to get wrong here. See `admin-game-editor.md`.
 

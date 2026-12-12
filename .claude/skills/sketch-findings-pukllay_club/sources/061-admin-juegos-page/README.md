@@ -26,7 +26,7 @@ Real data comes from `game_live/index.ex`:
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/061-admin-juegos-page/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/061-admin-juegos-page/index.html
 
 Tools (bottom-left): theme, phone/desktop, role, **Datos: Con borradores / Sin borradores**, and **Simular → Carga inicial**.
 Try these in the add field: `174430`, a BGG link, `13` (edition prompt), `hola` (error), `999999` (BGG failure → Reintentar).

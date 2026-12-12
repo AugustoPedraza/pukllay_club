@@ -64,7 +64,7 @@ Not yet applied to `assets/css/app.css`. That is a separate quick task (see Impl
 
 ## How to View
 
-    open .planning/sketches/058-dark-purple-hue/index.html
+    open .claude/skills/sketch-findings-pukllay_club/sources/058-dark-purple-hue/index.html
 
 Use "Las 4 lado a lado" to compare, or pick one to view it alone (← → keys cycle). The toolbar
 button hides the tinted photo so you can judge flat color only.
@@ -106,6 +106,6 @@ ships today, and all pass.
 ## Implementation Note
 
 The ramp is shared, so this is a one-constant change to `HUE` in
-`.planning/milestones/v1.0-quick/260910-l7q-.../ramp-audit.mjs`. After that, regenerate the
+`scripts/palette-audit/h300-audit.mjs` (successor of the original `ramp-audit.mjs`). After that, regenerate the
 ramp, rotate the dark off-ramp hexes and `--pk-ink-brand`, and update the H313.1 provenance
 comments in `assets/css/app.css`. Follow up with a quick task.

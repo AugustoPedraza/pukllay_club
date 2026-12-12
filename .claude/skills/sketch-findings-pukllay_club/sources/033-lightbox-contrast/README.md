@@ -26,7 +26,7 @@ specifically so shadows/scrims don't invert in dark mode — is the established 
 reuses). Sample content reused from sketch 005/032 for continuity.
 
 ## How to View
-open .planning/sketches/033-lightbox-contrast/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/033-lightbox-contrast/index.html
 
 Click "🔍 Ampliar imagen" or a thumbnail to open the lightbox; click outside the image or the ✕ to
 close. **Toggle 🌙/☀ in the bottom-right toolbar and reopen the lightbox in both themes** — the

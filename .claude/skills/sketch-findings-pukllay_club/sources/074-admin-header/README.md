@@ -30,8 +30,8 @@ and both rounds ran one at a time.
 
 ```
 python3 -m http.server 8765          # from the repo root
-open http://127.0.0.1:8765/.planning/sketches/074-admin-header/index.html
-node .planning/sketches/074-admin-header/verify.js     # 99/99
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/074-admin-header/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/074-admin-header/verify.js     # 99/99
 ```
 
 Variants on screen: **W1 / W2 / W3** (N1's CTA in three weights — **W3 chosen**) and

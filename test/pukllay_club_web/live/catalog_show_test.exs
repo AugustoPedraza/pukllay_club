@@ -3229,7 +3229,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
   end
 
   # Regression pins for the prod FunctionClauseError diagnosed in
-  # `.planning/debug/resolved/catalog-show-no-clause.md` (Sentry ELIXIR-1).
+  # `docs/diagnoses/catalog-show-no-clause.md` (Sentry ELIXIR-1).
   #
   # Oracle type: DERIVED — the expected payload shape is not a guess, it is
   # read off LiveView's shipped client
@@ -3561,7 +3561,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
              Every name here needs a matching CatalogLive.Show.handle_event/3
              clause whose params pattern matches the payload the BROWSER sends
              — not the one a render_click/render_blur test fabricates. See
-             `.planning/debug/resolved/catalog-show-no-clause.md`: an
+             `docs/diagnoses/catalog-show-no-clause.md`: an
              unmatched payload crashes the whole LiveView, and the stacktrace
              blames the module's FIRST clause, not the guilty one.
              """

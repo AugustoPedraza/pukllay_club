@@ -32,7 +32,7 @@ Real component/class names: `GameChips.weight_band_badge` (badge-secondary + des
 continued from sketches 005/032/033.
 
 ## How to View
-open .planning/sketches/034-chip-cleanup/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/034-chip-cleanup/index.html
 
 Toggle 🌙/☀ in the bottom-right toolbar to check both themes — chip background contrast is exactly
 the kind of thing that can look fine in one theme and wash out in the other (see sketch 033's

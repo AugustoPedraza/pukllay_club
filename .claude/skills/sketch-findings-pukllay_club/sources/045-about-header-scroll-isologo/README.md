@@ -17,7 +17,7 @@ much that divergence should be.
 
 ## How to View
 ```
-open .planning/sketches/045-about-header-scroll-isologo/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/045-about-header-scroll-isologo/index.html
 ```
 
 ## Variants (Round 1 — since superseded)
@@ -39,7 +39,7 @@ Further feedback: a fixed "jump past N% scroll" threshold felt wrong — the mar
 
 ## How to View
 ```
-open .planning/sketches/045-about-header-scroll-isologo/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/045-about-header-scroll-isologo/index.html
 ```
 Opens on A3 (180px, the picked size). A1/A2 remain navigable via the tab bar for size comparison — reload the page when switching tabs for a clean scroll-state read.
 

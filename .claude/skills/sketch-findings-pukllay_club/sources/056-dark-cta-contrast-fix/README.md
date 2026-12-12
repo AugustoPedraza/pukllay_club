@@ -21,7 +21,7 @@ treatment everywhere, splitting it by role, or reusing the ink-swap mechanism fr
 
 ## How to View
 ```
-open .planning/sketches/056-dark-cta-contrast-fix/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/056-dark-cta-contrast-fix/index.html
 ```
 
 ## Variants

@@ -21,7 +21,7 @@ defmodule PukllayClubWeb.SEOTags do
   tolerant crawlers (Facebook Sharing Debugger, Twitter Card Validator) and
   irrelevant to Google (which never evaluates `og:image`), but WhatsApp's
   strict link-preview parser cannot read past it — see
-  `.planning/debug/whatsapp-og-image-preview.md`. The config offers no
+  `docs/diagnoses/whatsapp-og-image-preview.md`. The config offers no
   per-template opt-out, and disabling it globally would break colocated-CSS
   scoping for the rest of the app. Building the markup in Elixir instead of
   HEEx takes the tag engine out of the path entirely, so no attribute can

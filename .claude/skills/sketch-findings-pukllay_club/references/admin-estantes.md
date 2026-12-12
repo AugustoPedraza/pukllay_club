@@ -6,7 +6,7 @@ real staff, no real shelf has seen it.
 
 **Sketch 069 is a restart, not an iteration.** After 068 the developer said *"Let's start over all
 of this UI. Ask the question and I'll let you know. Be sure to focus only on that UI."* Its 68
-numbered decisions live in `.planning/notes/estante-ui-restart.md` and **replace everything 065-R8
+numbered decisions live in `.claude/skills/sketch-findings-pukllay_club/references/decisions/estante-ui-restart.md` and **replace everything 065-R8
 and 066 drew for estantes** — one Estantes page, master/detail, the zone bar, the "Agregar juegos"
 mode, "Ordenar por estante". There are **no variants left in the sketch**: every round ended with
 the losers deleted, so `069/index.html` is the design, not a menu.
@@ -507,5 +507,5 @@ spot).
 Synthesized from sketches: 069 (current), 066 / 067 / 068 (superseded)
 Source files available in: `sources/069-estantes-ubicar/`, `sources/066-estante-focus/`,
 `sources/067-estante-read/`, `sources/068-locate-box/`
-The 68 numbered decisions: `.planning/notes/estante-ui-restart.md`
+The 68 numbered decisions: `.claude/skills/sketch-findings-pukllay_club/references/decisions/estante-ui-restart.md`
 App-wide rules: `01.8.2-CONTEXT.md` (D-19e–j, D-00c, D-01, D-05), `01.8.2-BENCHMARK.md`

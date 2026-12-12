@@ -14,7 +14,7 @@ editable name and its games as a rail with a "+" in every gap — and the other 
 
 ## How to View
 `python3 -m http.server 8765` from the repo root →
-http://127.0.0.1:8765/.planning/sketches/070-web-destacados/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/070-web-destacados/index.html
 
 Tools: Tema · Teclado simulado · Juegos en Destacados 0 / 7 (dev data) / 20 (cap).
 

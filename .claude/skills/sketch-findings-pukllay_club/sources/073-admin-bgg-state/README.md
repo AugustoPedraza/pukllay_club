@@ -51,9 +51,9 @@ fixed by the same action.
 ```
 python3 -m http.server 8765          # from the repo root
 ```
-<http://127.0.0.1:8765/.planning/sketches/073-admin-bgg-state/index.html>
+<http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/073-admin-bgg-state/index.html>
 
-Harness: `node .planning/sketches/073-admin-bgg-state/verify.js` — **132/132**. `SHOTS_DIR=` to place shots.
+Harness: `node .claude/skills/sketch-findings-pukllay_club/sources/073-admin-bgg-state/verify.js` — **132/132**. `SHOTS_DIR=` to place shots.
 
 Tools: **Variante · Estado · Ciclo · Tema · Teclado**. `Estado` is a **scenario**, not a variant — the dev DB has zero
 `pending` and zero `failed` rows, so it is the only way to see those states at all (decision 24's `ENR`

@@ -22,8 +22,8 @@ El alcance que trajo el desarrollador al intake:
 
 ```
 python3 -m http.server 8765          # desde la raíz del repo
-open http://127.0.0.1:8765/.planning/sketches/079-admin-lifecycle/index.html
-node .planning/sketches/079-admin-lifecycle/verify.js     # 36/36
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/079-admin-lifecycle/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/079-admin-lifecycle/verify.js     # 36/36
 ```
 
 **La página no ofrece ninguna variante**: las cuatro preguntas están contestadas y los toggles eliminados

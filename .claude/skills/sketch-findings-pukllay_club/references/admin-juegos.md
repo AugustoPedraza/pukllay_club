@@ -305,6 +305,6 @@ Notes for the Phoenix side:
 ## Origin
 Synthesized from sketches: 071, 076, 077
 Source files available in: `sources/071-admin-juegos/`
-Also drawn on: `.planning/notes/juegos-ui-redesign.md` (the authoritative decision list, 1-56 — 071's own
+Also drawn on: `.claude/skills/sketch-findings-pukllay_club/references/decisions/juegos-ui-redesign.md` (the authoritative decision list, 1-56 — 071's own
 README stops at decision 21 and its verification snapshot is stale; the `index.html` and the notes are
 current). 061 is recorded above as **superseded**, for "What to Avoid" only.

@@ -10,7 +10,7 @@ tags: [detail, buybox, boundary, panel, gap-closure]
 
 ## Design Question
 UAT gap G-01.2-5: "The layout for game details on desktop isn't correct (and mobile is even
-worse)." Root-cause diagnosis (`.planning/debug/G-01.2-5-buybox-layout.md`) found two contributing
+worse)." Root-cause diagnosis (debug session `G-01.2-5-buybox-layout`) found two contributing
 causes: (1) a CSS cascade-layer bug that breaks the share control's positioning below 768px — a
 code fix, out of scope for this sketch — and (2) the panel's only boundary against the page is a
 `bg-base-200`/`bg-base-100` fill pair independently measured elsewhere in this codebase at
@@ -19,7 +19,7 @@ sketch explores (2): what visual treatment makes the buy-box read as a bounded, 
 decision panel distinct from the reading column?
 
 ## How to View
-open .planning/sketches/027-buybox-panel-boundary/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/027-buybox-panel-boundary/index.html
 
 Resize the real browser window below 768px (or use devtools' device toolbar) to see the mobile
 stack — the toolbar's viewport buttons are an approximation only (see sketch 005's own note on

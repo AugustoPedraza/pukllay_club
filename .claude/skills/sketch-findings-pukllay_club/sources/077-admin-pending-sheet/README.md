@@ -27,8 +27,8 @@ and then, settling the arrival:
 
 ```
 python3 -m http.server 8765          # from the repo root
-open http://127.0.0.1:8765/.planning/sketches/077-admin-pending-sheet/index.html
-node .planning/sketches/077-admin-pending-sheet/verify.js     # 39/39
+open http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/077-admin-pending-sheet/index.html
+node .claude/skills/sketch-findings-pukllay_club/sources/077-admin-pending-sheet/verify.js     # 39/39
 ```
 
 Use **El paseo**: `1 · Agregar 342942`, then `2 · tocar la fila`, then `3a · llegan los datos` or `3b · falla`,

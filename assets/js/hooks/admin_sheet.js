@@ -37,7 +37,7 @@
 // FIX (plan 01.8.3-13, G-01.8.3-4a): the document behind an open sheet or
 // dialog was fully scrollable — `onOpen`/`onClose` above manage focus only,
 // and no CSS rule locked the document either (see
-// `.planning/debug/DEBUG-admin-sheet-modal-contract.md`). The module-level
+// `docs/diagnoses/admin-sheet-modal-contract.md`). The module-level
 // counter and saved offset below are shared by EVERY instance of this hook
 // on the page (there are 20 exposed `sheet/1`/`dialog/1` call sites across 8
 // files sharing this one module) because a sheet->dialog handoff — e.g.
@@ -245,7 +245,7 @@ export default {
     // compared the active element against `document.body` — correct for
     // exactly one of four cases below and silently wrong for another.
     // Measured, twice (on the real sheet, and in isolation with no app
-    // code — see `.planning/debug/DEBUG-admin-sheet-modal-contract.md`): a
+    // code — see `docs/diagnoses/admin-sheet-modal-contract.md`): a
     // focused element inside a subtree that gains `display: none` via a
     // class toggle reads as STILL FOCUSED inside the SAME MutationObserver
     // microtask this callback runs in, and settles to `body` only after

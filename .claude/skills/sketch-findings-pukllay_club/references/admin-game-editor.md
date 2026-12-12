@@ -182,7 +182,7 @@ no/bad `bgg_id` (41 `no_bgg_id`, 8 `bgg_missing`) **get unpublished, not deleted
 boxes the club owns and lends (~26 are expansions and promos), and the 8 `bgg_missing` may never have
 been broken at all (BGG's API now answers 401 unauthenticated, and `bgg_missing` is assigned on an
 empty list, not an error, `enrichment.ex:99`). Recorded in
-`.planning/notes/staff-admin-decisions.md` § *Los 49 sin datos de BGG*. **The single easiest thing
+`docs/decisions/staff-admin-decisions.md` § *Los 49 sin datos de BGG*. **The single easiest thing
 for a future build to get wrong:** d38's diagnosis sentence ends
 
 > *"Este juego no está vinculado a BoardGameGeek. Por eso no tiene tapa, ni descripción, ni datos.

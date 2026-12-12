@@ -10,14 +10,14 @@ tags: [detail, cta-bar, mobile, buttons, gap-closure]
 
 ## Design Question
 UAT gap G-01.2-6: "This need a better balanced layout" (mobile fixed bottom CTA bar). Root-cause
-diagnosis (`.planning/debug/G-01.2-6-cta-bar-balance.md`) found this is a pre-existing condition,
+diagnosis (debug session `G-01.2-6-cta-bar-balance`) found this is a pre-existing condition,
 not a regression: at ~390px width the `flex-1` reserve button occupies ~87% of the bar's content
 width against a fixed 44px circular share button (~13%), a ~7:1 ratio, compounded by a stylistic
 mismatch (solid `btn-primary` fill vs. a barely-visible `btn-outline` circle against the bar's own
 background). This sketch explores concrete rebalancing directions.
 
 ## How to View
-open .planning/sketches/028-mobile-cta-balance/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/028-mobile-cta-balance/index.html
 
 Narrow the real browser window to ~390px to judge the ratio at the actual repro width; widen past
 1100px to confirm the bar aligns under the content column instead of stretching edge-to-edge.

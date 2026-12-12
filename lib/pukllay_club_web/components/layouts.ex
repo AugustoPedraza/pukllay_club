@@ -499,8 +499,8 @@ defmodule PukllayClubWeb.Layouts do
     inside it, the drawer's own z-index only ordered it inside the header, and
     the whole header (drawer included) composited into the root at effective z
     50 — losing to the root-level About page floating isologo
-    (#pk-about-morph-mark, z 60) and to the z-50 flash toast (WINDOWS #4,
-    .planning/debug/resolved/about-logo-over-nav-drawer.md). It must stay
+    (#pk-about-morph-mark, z 60) and to the z-50 flash toast (WINDOWS #4;
+    `nav_drawer_stacking_test.exs` guards it). It must stay
     outside the header with no ancestor that creates a stacking context
     (positioned + z-index, transform, opacity below 1, filter, contain,
     isolation, will-change). It still renders here, inside the LiveView root,
@@ -1078,8 +1078,8 @@ defmodule PukllayClubWeb.Layouts do
   approved design source this composition's BALANCE was actually judged
   against — because `btn-lg`'s own coupled height/padding-inline/font-size
   (42px/16px/18px in this app's theme) never matched that source's spec
-  (48px/28px/16px). See `.planning/debug/G-01.5-4-hero-cierre-composition-
-  balance.md` for the full differential.
+  (48px/28px/16px); matching that source is why one class owns every size
+  axis.
 
   **Size, current (G-01.5-4, plan 01.5-10).** `pk-sumate-btn` (declared once
   in `assets/css/app.css`, near the About page's own CSS group) now owns
@@ -1138,7 +1138,7 @@ defmodule PukllayClubWeb.Layouts do
   # unusually long history of "feels overloaded"/"feels imbalanced" reports
   # (debug sessions footer-desktop-overloaded, footer-desktop-imbalance,
   # footer-theme-toggle-balance — all fixed by retuning SPACING, none by
-  # removing an ELEMENT) — see `.planning/debug/knowledge-base.md`'s own
+  # removing an ELEMENT) — see `docs/diagnoses/debug-knowledge-base.md`'s own
   # generalizable lesson from that history: "hierarchy has three channels —
   # proximity, weight/contrast, colour — fixing one and declaring victory is
   # how 'still overloaded' survives a correct spacing fix." Dropping the

@@ -1,6 +1,6 @@
 # Admin Web — Destacados (the home rows)
 
-**Status: settled, decisions 1–20** (`.planning/notes/web-ui-redesign.md`, 2026-09-17). Measured in
+**Status: settled, decisions 1–20** (`.claude/skills/sketch-findings-pukllay_club/references/decisions/web-ui-redesign.md`, 2026-09-17). Measured in
 Chrome at 360×640, 375×667, 375×740 and 390×844, both themes. Like sketch 069, no variants are left
 in the artefact — losing variants were deleted once picked, so `070/index.html` is the design.
 
@@ -391,7 +391,7 @@ Hints and errors: `Tocá + para elegir el primer juego.` ·
 ## Origin
 Synthesized from sketches: 070
 Source files available in: `sources/070-web-destacados/`
-The 20 numbered decisions: `.planning/notes/web-ui-redesign.md`
+The 20 numbered decisions: `.claude/skills/sketch-findings-pukllay_club/references/decisions/web-ui-redesign.md`
 Shared sheet / dialog / snackbar / button system: `references/admin-estantes.md`
 App-wide rules: `01.8.2-CONTEXT.md` (D-19e–m), `01.8.2-BENCHMARK.md`
 Real code today: `lib/pukllay_club_web/live/admin/section_live/index.ex` + `edit.ex`

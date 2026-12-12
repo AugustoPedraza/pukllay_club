@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // D-18's harness: the admin's measurable design rules, ported from the
 // sketch lineage's own audit scripts and run against the REAL /admin, in
-// real headless Chrome, over a real staff session — not against
-// `.planning/sketches/`. Plan 01.8.2-12 Task 1.
+// real headless Chrome, over a real staff session — not against the
+// static sketches. Plan 01.8.2-12 Task 1.
 //
 // Sources ported (named so a future reader can find the original rule):
-//   - .planning/sketches/064-admin-button-system/audit-admin.js — A1-A9,
+//   - sketch 064's audit-admin.js (admin button system) — A1-A9,
 //     narrowed to the subset 01.8.2-12-PLAN.md Task 1 names: height,
 //     stroke, radius, padding, natural width, and the at-most-one-
 //     outlined-per-block rule, plus the 44px hit-box floor (A8) and "a
@@ -14,11 +14,11 @@
 //     `lib/pukllay_club_web/components/admin_components.ex` lines 18-20),
 //     not the sketch's older two-role variant — the real component's own
 //     stated contract is the more authoritative, more current source.
-//   - .planning/sketches/065-admin-composition/verify.js — D1 (back rows
+//   - sketch 065's verify.js (admin composition) — D1 (back rows
 //     align), D2 (one page-title type), D3 (page head sits a fixed
 //     distance above the body, and the title itself starts at a fixed
 //     height).
-//   - .planning/sketches/065-admin-composition/verify.js's K1 (16px
+//   - sketch 065's verify.js K1 (16px
 //     fields on a coarse pointer, so iOS never zooms on focus) plus the
 //     viewport meta's own zoom-lockout guard from the same rule.
 //   - `assets/css/admin/tokens.css`'s D-19o press-state rule

@@ -14,12 +14,12 @@ other estante rows **recede** while it is open. The one open question is the rec
 
 ## How to View
 From the repo root: `python3 -m http.server 8765`, then open
-http://127.0.0.1:8765/.planning/sketches/066-estante-focus/index.html
+http://127.0.0.1:8765/.claude/skills/sketch-findings-pukllay_club/sources/066-estante-focus/index.html
 
 *tools → Estantes (066)* switches **R2-A** (list → detail, the default), **R2-B** (+ Siguiente estante),
 and round 1's **R1-A** / **R1-B** (in place). Walk to **Estantes** and open estantes.
 
-`066/index.html` is generated: `node .planning/sketches/066-estante-focus/build.js` takes 065's built
+`066/index.html` is generated: `node .claude/skills/sketch-findings-pukllay_club/sources/066-estante-focus/build.js` takes 065's built
 page verbatim and adds one CSS block (in `build.js`) and one script (`page.js`). Nothing else from 065 changes.
 
 ## Round 1 — focus on expand (superseded)

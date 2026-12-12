@@ -17,7 +17,7 @@ that read unbalanced against the page's left-aligned content.
 
 ## How to View
 
-open .planning/sketches/044-mobile-footer-balance/index.html
+open .claude/skills/sketch-findings-pukllay_club/sources/044-mobile-footer-balance/index.html
 
 ## Decision History (A–H)
 

@@ -62,7 +62,7 @@ pattern).
 
 ## Guard-writing rules (apply to every check in every script here)
 
-Earned the hard way across the `.planning/sketches/` 059-080 lineage
+Earned the hard way across the admin sketch 059-080 lineage
 (`01.8.2-CONTEXT.md`'s `canonical_refs`) and across this directory's own
 prior incidents (`about_geometry.mjs`'s own header comment records the
 16px whitespace strip that shipped for two weeks past every CLASS/COLOUR
@@ -84,7 +84,7 @@ check while a rect-level check would have caught it day one):
    and record the failing transcript.** A guard that has never been observed
    to fail proves nothing about what it claims to measure. Earned from
    four independent diagnoses converging on ONE pattern on 2026-09-27
-   (`.planning/debug/DEBUG-juegos-horizontal-keel-three-axes.md` and
+   (`docs/diagnoses/juegos-horizontal-keel.md` and
    sibling sessions): a guard can pass TRUTHFULLY while asserting a
    quantity that is not true of the rendered page. Four confirmed
    mechanisms, each one a guard that passed while the developer's eye read
@@ -133,7 +133,7 @@ in the shipped admin as of this writing (01.8.2-12-SUMMARY.md).
    positive-to-scroll-UP (the opposite of a natural downward scroll), so a
    positive distance applied at `scrollTop: 0` is a no-op regardless of
    whether the underlying mechanism works at all — plan 01.8.3-13's own
-   diagnosis (`.planning/debug/DEBUG-admin-sheet-modal-contract.md`)
+   diagnosis (`docs/diagnoses/admin-sheet-modal-contract.md`)
    produced a false "locked" reading from exactly that pair of mistakes in
    its first round. Consequence: **every scroll assertion must carry its
    own sheet/dialog-CLOSED positive control in the SAME run**, and that
