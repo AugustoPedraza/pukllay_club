@@ -634,4 +634,35 @@ defmodule PukllayClub.Catalog.SectionsTest do
       refute Enum.any?(Sections.section_members(other), &(&1.game_id == game.id))
     end
   end
+
+  describe "outlet prices" do
+    test "a sale price stays on the Outlet membership and shows only on that row" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Caja en venta", status: :published})
+
+      assert {:error, :price_required} = Sections.add_game(outlet, game.id)
+      assert {:error, :invalid_price} = Sections.add_game(outlet, game.id, 0)
+      assert {:ok, _section} = Sections.add_game(outlet, game.id, 15_000)
+      assert Sections.outlet_price(game.id) == 15_000
+      assert Sections.format_price(15_000) == "$15.000"
+
+      rows = Catalog.list_home_sections()
+      outlet_row = Enum.find(rows, &(&1.title == "Outlet"))
+      priced = Enum.find(outlet_row.games, &(&1.id == game.id))
+      assert priced.sale_price == 15_000
+
+      unpriced = game_fixture(%{name: "Sin precio", status: :published})
+      add_game_to_section(outlet, unpriced)
+
+      rows = Catalog.list_home_sections()
+      outlet_row = Enum.find(rows, &(&1.title == "Outlet"))
+      refute Enum.any?(outlet_row.games, &(&1.id == unpriced.id))
+
+      other = section_fixture(%{kind: :manual, sort: :manual, name: "Fila sin precio"})
+      {:ok, _} = Sections.add_game(other, game.id)
+      other_row = Enum.find(Catalog.list_home_sections(), &(&1.section_id == other.id))
+      listed = Enum.find(other_row.games, &(&1.id == game.id))
+      assert listed.sale_price == nil
+    end
+  end
 end

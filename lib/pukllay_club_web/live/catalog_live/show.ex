@@ -92,6 +92,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
 
   alias PukllayClub.Catalog
   alias PukllayClub.Catalog.Game
+  alias PukllayClub.Catalog.Sections
   alias PukllayClub.Catalog.Vocabulary
   alias PukllayClubWeb.CarouselRow
   alias PukllayClubWeb.CatalogFilters
@@ -138,6 +139,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
      |> assign(:reservation_open, false)
      |> assign(:reservation_name, "")
      |> assign(:reservation_error, nil)
+     |> assign(:sale_price, sale_price(params, game))
      # Header search-morph open/closed state (01.2-11 contract). Always
      # closed on arrival — unlike CatalogLive.Index there is no ?q= on this
      # URL to seed it from.
@@ -159,11 +161,11 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # patched navigation re-enters `handle_params/3` with the now-canonical
   # id, which takes the no-op branch — this cannot loop.
   @impl true
-  def handle_params(%{"id" => id}, uri, socket) do
+  def handle_params(%{"id" => id} = params, uri, socket) do
     canonical_id = Phoenix.Param.to_param(socket.assigns.game)
 
     if id == canonical_id do
-      {:noreply, socket}
+      {:noreply, assign(socket, :sale_price, sale_price(params, socket.assigns.game))}
     else
       {:noreply, push_patch(socket, to: canonical_path(socket.assigns.game, uri), replace: true)}
     end
@@ -443,39 +445,21 @@ defmodule PukllayClubWeb.CatalogLive.Show do
               this.ctaBar = document.getElementById("detail-cta-bar")
               this.titleEcho = document.getElementById("detail-title-echo")
               this.titleBlock = document.getElementById("detail-title-block")
-              this.footer = document.querySelector("footer.pk-footer")
+              this.poster = document.querySelector(".pk-poster-frame")
               document.body.classList.add("pk-has-cta-bar")
-              this.footerReached = false
-              this.scrollEndTimer = null
 
               this.onScroll = () => {
-                // 1. Debounced hide-while-scrolling. Never fights the
-                // parked state — return immediately once the footer has
-                // been reached.
-                if (!this.footerReached) {
-                  this.ctaBar?.classList.add("is-hidden")
-                  clearTimeout(this.scrollEndTimer)
-                  this.scrollEndTimer = setTimeout(() => {
-                    this.ctaBar?.classList.remove("is-hidden")
-                  }, 200)
-                }
-
-                // 2. Footer park — the position:fixed equivalent of
-                // position:sticky's natural "unstick at the container
-                // boundary".
-                if (this.footer) {
-                  this.footerReached = this.footer.getBoundingClientRect().top < window.innerHeight
-                  this.ctaBar?.classList.toggle("is-parked", this.footerReached)
-                  this.titleEcho?.classList.toggle("is-parked", this.footerReached)
-                  document.body.classList.toggle("pk-cta-parked", this.footerReached)
-                }
-
-                // 3. Title echo. The offsetParent guard is mandatory: a
-                // hidden element's rect is all zeros, which would satisfy
-                // the "scrolled past" threshold and show the bar when it
-                // should not. headerHeight is read from the real
+                // The reserve bar stays on screen for the whole page,
+                // including the footer. headerHeight is read from the real
                 // --pk-header-h custom property published by .CatalogNav —
                 // never a literal pixel value.
+                //
+                // The whole title bar — name and up button together —
+                // shows once the cover starts tucking under the header,
+                // which is before the real title leaves. The offsetParent
+                // guard is mandatory: a hidden element's rect is all zeros,
+                // which would satisfy either threshold and show the bar
+                // when it should not.
                 //
                 // No viewport-width check here (G-01.2-24 task 1): the
                 // stylesheet already hides #detail-title-echo at and above
@@ -489,10 +473,19 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                   parseFloat(
                     getComputedStyle(document.documentElement).getPropertyValue("--pk-header-h")
                   ) || 0
-                const scrolledPast =
+
+                const scrolledPastTitle =
                   this.titleBlock?.offsetParent !== null &&
-                  this.titleBlock?.getBoundingClientRect().bottom < headerHeight
-                this.titleEcho?.classList.toggle("is-visible", !!scrolledPast && !this.footerReached)
+                  this.titleBlock.getBoundingClientRect().bottom < headerHeight
+
+                const posterLeaving =
+                  this.poster?.offsetParent !== null &&
+                  this.poster.getBoundingClientRect().top < headerHeight
+
+                this.titleEcho?.classList.toggle(
+                  "is-visible",
+                  !!posterLeaving || !!scrolledPastTitle
+                )
               }
 
               window.addEventListener("scroll", this.onScroll, {passive: true})
@@ -508,7 +501,6 @@ defmodule PukllayClubWeb.CatalogLive.Show do
             destroyed() {
               window.removeEventListener("scroll", this.onScroll)
               this.el.removeEventListener("click", this.onClick)
-              clearTimeout(this.scrollEndTimer)
               document.body.classList.remove("pk-has-cta-bar")
               document.body.classList.remove("pk-cta-parked")
             }
@@ -645,7 +637,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                   aria-haspopup="dialog"
                   class="btn btn-primary btn-lg min-h-11 w-full pk-poster-reserve"
                 >
-                  {reservation_cta_label()}
+                  {reservation_cta_label(@sale_price)}
                 </button>
               </div>
 
@@ -665,6 +657,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                 needs one for a conditional child). --%>
                 <div class="pk-reading-section">
                   <h1 id="detail-title-block" class="font-display text-3xl">{@game.name}</h1>
+                  <p :if={@sale_price} class="pk-sale-price">{Sections.format_price(@sale_price)}</p>
                 </div>
 
                 <%!-- Sketch 042's winner: chips sit right after the
@@ -697,13 +690,79 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                 CSS comment for why). This is still the LiveView-native
                 equivalent of sketch 042's JS DOM-relocation
                 (description-truncation.md): server-owned state renders
-                the right markup directly, with no client-side node move
-                and no colocated hook. Do not restore the sketch's JS
-                relocation function here; it solved a problem (no
-                server-side state to render from) that does not exist in
-                this app. --%>
+                the right markup directly, with no client-side node move.
+                .DescReveal only measures the paragraph and animates its
+                height; it never relocates the toggle. Do not restore the
+                sketch's JS relocation function here; it solved a problem
+                (no server-side state to render from) that does not exist
+                in this app. --%>
                 <div :if={@game.description} class="pk-reading-section pk-rhythm-16">
-                  <div class={["pk-desc-shell", @description_expanded && "is-expanded"]}>
+                  <p class="pk-sheet-kicker font-display">Sobre este juego</p>
+                  <div
+                    id="game-description-shell"
+                    phx-hook=".DescReveal"
+                    class={["pk-desc-shell", @description_expanded && "is-expanded"]}
+                  >
+                    <script :type={Phoenix.LiveView.ColocatedHook} name=".DescReveal">
+                      export default {
+                        mounted() {
+                          this.p = this.el.querySelector(".pk-desc")
+                          this.reduce = window.matchMedia("(prefers-reduced-motion: reduce)")
+                        },
+                        beforeUpdate() {
+                          if (!this.p) return
+                          this.from = this.p.getBoundingClientRect().height
+                        },
+                        updated() {
+                          const p = this.p
+                          if (!p || this.from == null) return
+                          const from = this.from
+                          this.from = null
+                          if (this.reduce.matches) {
+                            this.finish()
+                            return
+                          }
+                          const expanded = this.el.classList.contains("is-expanded")
+                          p.classList.remove("is-clamped")
+                          p.classList.remove("is-revealing")
+                          p.style.height = "auto"
+                          const full = p.getBoundingClientRect().height
+                          p.classList.add("is-clamped")
+                          const clamped = p.getBoundingClientRect().height
+                          p.classList.remove("is-clamped")
+                          const to = expanded ? full : clamped
+                          if (Math.abs(to - from) < 1) {
+                            this.finish()
+                            return
+                          }
+                          p.style.height = from + "px"
+                          p.getBoundingClientRect()
+                          p.classList.add("is-revealing")
+                          p.getBoundingClientRect()
+                          p.style.height = to + "px"
+                          clearTimeout(this.timer)
+                          this.timer = setTimeout(() => this.finish(), 400)
+                          p.removeEventListener("transitionend", this.onEnd)
+                          this.onEnd = (e) => {
+                            if (e.propertyName !== "height") return
+                            this.finish()
+                          }
+                          p.addEventListener("transitionend", this.onEnd)
+                        },
+                        finish() {
+                          const p = this.p
+                          if (!p) return
+                          clearTimeout(this.timer)
+                          p.style.height = ""
+                          p.classList.remove("is-revealing")
+                          p.classList.toggle("is-clamped", !this.el.classList.contains("is-expanded"))
+                          p.removeEventListener("transitionend", this.onEnd)
+                        },
+                        destroyed() {
+                          this.finish()
+                        }
+                      }
+                    </script>
                     <p
                       class={["pk-desc", !@description_expanded && "is-clamped"]}
                       id="game-description"
@@ -921,6 +980,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
             empty={@similar_games == []}
             row_key="similares"
             exhausted={true}
+            labeled
           />
         </div>
 
@@ -938,7 +998,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                 aria-haspopup="dialog"
                 class="btn btn-primary min-h-11 w-full"
               >
-                {reservation_cta_label()}
+                {reservation_cta_label(@sale_price)}
               </button>
             </div>
           </div>
@@ -1180,15 +1240,21 @@ defmodule PukllayClubWeb.CatalogLive.Show do
             <div class="flex items-start justify-between gap-3">
               <div class="space-y-1">
                 <h2 id="reservation-modal-title" class="font-display text-xl">
-                  {reservation_cta_label()}
+                  {reservation_cta_label(@sale_price)}
                 </h2>
                 <p id="reservation-modal-desc" class="text-neutral text-sm">
-                  <%= if @reservation_number do %>
-                    Dejanos tu nombre y te abrimos WhatsApp con el mensaje listo para pedir
+                  <%= if @sale_price && @reservation_number do %>
+                    Dejanos tu nombre y te abrimos WhatsApp para consultar la compra de
                     <span class="font-semibold">{@game.name}</span>
-                    el próximo sábado en el club.
+                    a {Sections.format_price(@sale_price)}.
                   <% else %>
-                    Las reservas están cerradas por ahora. Escribinos y lo coordinamos.
+                    <%= if @reservation_number do %>
+                      Dejanos tu nombre y te abrimos WhatsApp con el mensaje listo para pedir
+                      <span class="font-semibold">{@game.name}</span>
+                      el próximo sábado en el club.
+                    <% else %>
+                      Las reservas están cerradas por ahora. Escribinos y lo coordinamos.
+                    <% end %>
                   <% end %>
                 </p>
               </div>
@@ -1235,14 +1301,15 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                 or a lost tap. --%>
                 <a
                   :if={reservation_name_valid?(@reservation_name)}
-                  href={reservation_url(@reservation_number, @reservation_name, @game)}
+                  href={reservation_url(@reservation_number, @reservation_name, @game, @sale_price)}
                   target="_blank"
                   rel="noopener noreferrer"
                   phx-click="close-reservation"
                   data-reservation-send
                   class="btn btn-primary min-h-11 w-full sm:w-auto"
                 >
-                  Reservar por WhatsApp <.icon name="hero-arrow-top-right-on-square" class="size-5" />
+                  {reservation_send_label(@sale_price)}
+                  <.icon name="hero-arrow-top-right-on-square" class="size-5" />
                   <span class="sr-only">(se abre en WhatsApp)</span>
                 </a>
                 <button
@@ -1250,7 +1317,8 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                   type="submit"
                   class="btn btn-primary min-h-11 w-full sm:w-auto"
                 >
-                  Reservar por WhatsApp <.icon name="hero-arrow-top-right-on-square" class="size-5" />
+                  {reservation_send_label(@sale_price)}
+                  <.icon name="hero-arrow-top-right-on-square" class="size-5" />
                 </button>
                 <button
                   type="button"
@@ -1282,7 +1350,14 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # Shared by both reservation CTAs (buy-box and mobile bar) so the label
   # string exists in exactly one place in the source and can never drift
   # between the two surfaces.
-  defp reservation_cta_label, do: "Reservar para el sábado"
+  defp reservation_cta_label(nil), do: "Reservar para el sábado"
+  defp reservation_cta_label(_price), do: "Reservar"
+
+  defp reservation_send_label(nil), do: "Reservar por WhatsApp"
+  defp reservation_send_label(_price), do: "Consultar por WhatsApp"
+
+  defp sale_price(%{"venta" => "1"}, %Game{id: id}), do: Sections.outlet_price(id)
+  defp sale_price(_params, _game), do: nil
 
   # D-09/D-10 framing: asks the club to have the game set up at the next
   # Saturday session — never to lend/take it home. That FRAMING is the part
@@ -1296,7 +1371,14 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # URL (via the same `Phoenix.Param` idiom `share_control/1` already uses)
   # so club staff reading the WhatsApp inbox can tap straight into the exact
   # game page rather than guess from a name alone.
-  defp reservation_message(name, %Game{} = game) do
+  defp reservation_message(name, %Game{} = game, price) when is_integer(price) do
+    game_url = url(~p"/juegos/#{game}?venta=1")
+
+    ~s(¡Hola! Soy #{name}. Me interesa comprar "#{game.name}" a #{Sections.format_price(price)}.) <>
+      "\n\n" <> game_url
+  end
+
+  defp reservation_message(name, %Game{} = game, _price) do
     game_url = url(~p"/juegos/#{game}")
 
     ~s(¡Hola! Soy #{name}. Me gustaría reservar "#{game.name}" para el próximo sábado en el club.) <>
@@ -1309,8 +1391,8 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # can break out of the `text=` query parameter, superseding 01.1-RESEARCH.md's
   # client-side encodeURIComponent suggestion with a strictly stronger
   # mitigation. Arg 3 is the `Game` struct (not a bare name).
-  defp reservation_url(number, name, %Game{} = game) do
-    "https://wa.me/" <> number <> "?text=" <> URI.encode_www_form(reservation_message(name, game))
+  defp reservation_url(number, name, %Game{} = game, price) do
+    "https://wa.me/" <> number <> "?text=" <> URI.encode_www_form(reservation_message(name, game, price))
   end
 
   @doc false

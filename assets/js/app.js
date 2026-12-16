@@ -47,12 +47,13 @@ import AdminList from "./hooks/admin_list"
 // driven top-bar title fade-in — same non-colocated, mount-once convention
 // as AdminSheet/AdminRail/AdminList above.
 import EditorShell from "./hooks/editor_shell"
+import AdminReorder from "./hooks/admin_reorder"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, AdminSheet, AdminRail, AdminList, EditorShell},
+  hooks: {...colocatedHooks, AdminSheet, AdminRail, AdminList, EditorShell, AdminReorder},
 })
 
 // Show progress bar on live navigation and form submits, and on any

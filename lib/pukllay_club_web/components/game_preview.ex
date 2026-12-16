@@ -259,7 +259,10 @@ defmodule PukllayClubWeb.GamePreview do
             this.portal.addEventListener("mouseenter", this.onPortalEnter)
             this.portal.addEventListener("mouseleave", this.onPortalLeave)
 
-            this.onScroll = () => this.hidePortal()
+            this.onScroll = (event) => {
+              if (event.target instanceof Node && this.portal.contains(event.target)) return
+              this.hidePortal()
+            }
             window.addEventListener("scroll", this.onScroll, {capture: true, passive: true})
 
             this.onKeydown = (event) => {
@@ -316,16 +319,29 @@ defmodule PukllayClubWeb.GamePreview do
               this.edgeGap,
               Math.min(rect.left - grow / 2, window.innerWidth - this.portalWidth - this.edgeGap)
             )
-            const top = Math.max(this.topGap, rect.top - grow / 2)
+            let top = Math.max(this.topGap, rect.top - grow / 2)
 
             this.portal.style.width = `${this.portalWidth}px`
             this.portal.style.left = `${left}px`
             this.portal.style.top = `${top}px`
+            this.portal.style.maxHeight = `${window.innerHeight - this.topGap - this.edgeGap}px`
 
             const template = card.querySelector("template[data-game-preview]")
             if (!template) return
             this.portal.replaceChildren(template.content.cloneNode(true))
             this.portal.classList.add("is-visible")
+
+            // A card in the last row sits low enough that the preview's
+            // "Ver detalles" falls below the viewport. Pull the portal up
+            // so the whole card, including that button, stays on screen.
+            // offsetHeight, not the transformed box: the portal is still
+            // mid scale-in here, and the scaled box is shorter than the
+            // card that actually lands.
+            const height = this.portal.offsetHeight
+            const maxTop = window.innerHeight - height - this.edgeGap
+            if (top > maxTop) {
+              this.portal.style.top = `${Math.max(this.topGap, maxTop)}px`
+            }
           },
 
           hidePortal() {
@@ -411,12 +427,21 @@ defmodule PukllayClubWeb.GamePreview do
 
   defp tiempo_text(%{min_playtime: min, max_playtime: max}), do: "#{min}-#{max} min"
 
-  # D-08: mirrors `GameCard`'s own `detail_path/2` verbatim — three
-  # literal clauses, never a dynamic path assembled from raw strings — so
-  # both routes into the detail page (a resting card click and this
-  # preview's `Ver detalles` CTA) produce identical hrefs for identical
-  # inputs.
-  defp detail_path(game, nil), do: ~p"/juegos/#{game}"
-  defp detail_path(game, ""), do: ~p"/juegos/#{game}"
-  defp detail_path(game, from), do: ~p"/juegos/#{game}?#{[from: from]}"
+  # Mirrors `GameCard.detail_path/2`: the same `from` filter and, when
+  # the card is an Outlet sale, the same `venta=1` so "Ver detalles"
+  # opens the priced page.
+  defp detail_path(game, from) do
+    query =
+      []
+      |> maybe_query(:from, from)
+      |> maybe_query(:venta, if(is_integer(game.sale_price), do: 1))
+
+    case query do
+      [] -> ~p"/juegos/#{game}"
+      query -> ~p"/juegos/#{game}?#{query}"
+    end
+  end
+
+  defp maybe_query(query, _key, value) when value in [nil, ""], do: query
+  defp maybe_query(query, key, value), do: query ++ [{key, value}]
 end

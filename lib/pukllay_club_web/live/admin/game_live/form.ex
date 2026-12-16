@@ -97,6 +97,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
   alias PukllayClub.Catalog.Vocabulary
   alias PukllayClubWeb.Admin.PlacementSheet
   alias PukllayClubWeb.AdminComponents
+  alias PukllayClubWeb.GameChips
 
   # D-31/D-27: the five-field cast ceiling `Game.admin_changeset/2` pins —
   # restated here (not re-derived) so the draft/saved maps this module
@@ -358,8 +359,13 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
         {:noreply, socket}
 
       index ->
-        shelf = socket.assigns.shelf_sheet.estante
-        {:noreply, commit_shelf_sheet(socket, shelf.id, index)}
+        case socket.assigns.shelf_sheet do
+          %{estante: %{id: shelf_id}} ->
+            {:noreply, commit_shelf_sheet(socket, shelf_id, index)}
+
+          _ ->
+            {:noreply, socket}
+        end
     end
   end
 
@@ -793,7 +799,6 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
   defp default_copy_context(_copies), do: nil
 
   defp apply_shelf_pick(socket, {:commit, shelf_id, index}), do: commit_shelf_sheet(socket, shelf_id, index)
-  defp apply_shelf_pick(socket, {:choose_slot, new_state}), do: assign(socket, :shelf_sheet, new_state)
 
   defp commit_shelf_sheet(socket, shelf_id, index) do
     copy = socket.assigns.shelf_sheet.copy
@@ -936,6 +941,16 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
   defp franja_text(:retired), do: "Retirado · No se ve en la web ni está en el estante."
   defp franja_text(:draft), do: nil
 
+  defp players_text(%{min_players: nil}), do: nil
+  defp players_text(%{min_players: min, max_players: max}) when is_nil(max) or min == max, do: "#{min}"
+  defp players_text(%{min_players: min, max_players: max}), do: "#{min}-#{max}"
+
+  defp tiempo_text(%{min_playtime: nil, max_playtime: nil}), do: nil
+  defp tiempo_text(%{min_playtime: nil, max_playtime: max}), do: "#{max} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: nil}), do: "#{min} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: max}) when min == max, do: "#{min} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: max}), do: "#{min}-#{max} min"
+
   defp weight_band_label(nil), do: "Sin nivel"
 
   defp weight_band_label(value) do
@@ -976,13 +991,10 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
     "#{shelf.name} · caja #{position + 1} de #{total}"
   end
 
-  defp mechanics_text(%{mechanics: mechanics}), do: join_or_dash(Vocabulary.covered_mechanics(mechanics))
-  defp themes_text(%{themes: themes}), do: join_or_dash(Vocabulary.covered_themes(themes))
-  defp join_names(names), do: join_or_dash(names)
-  defp join_or_dash([]), do: "—"
-  defp join_or_dash(values), do: Enum.join(values, ", ")
-  defp value_or_dash(nil), do: "—"
-  defp value_or_dash(value), do: to_string(value)
+  defp mechanic_labels(%{mechanics: mechanics}), do: Vocabulary.covered_mechanics(mechanics)
+  defp theme_labels(%{themes: themes}), do: Vocabulary.covered_themes(themes)
+  defp bgg_rating(rating), do: :erlang.float_to_binary(rating * 1.0, decimals: 1) <> "/10"
+  defp bgg_weight(weight), do: :erlang.float_to_binary(weight * 1.0, decimals: 1) <> "/5"
 
   defp lifecycle_action(:published), do: {"Retirar", "Deja de verse en la web y sale del estante.", "retire"}
   defp lifecycle_action(:retired), do: {"Restaurar", "Vuelve a la ludoteca y a la web.", "restore"}
@@ -1064,7 +1076,13 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
 
   defp text_sheet(assigns) do
     ~H"""
-    <AdminComponents.sheet id={@id} title={@title} open={@open} on_close={@on_close}>
+    <AdminComponents.sheet
+      id={@id}
+      title={@title}
+      open={@open}
+      on_close={@on_close}
+      class={if @textarea, do: "pk-editor-desc-sheet"}
+    >
       <form id={"#{@id}-form"} phx-submit="text-sheet-save" phx-change="sheet-input">
         <input type="hidden" name="field" value={@field} />
         <AdminComponents.field
@@ -1228,14 +1246,30 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
             </AdminComponents.action>
           </div>
 
-          <%!-- pills: today, only the nivel chip (D-26's other public-ficha
-          pills — players/playtime/min_age — are BGG-derived and add no
-          editable signal here; nivel is the one club-owned fact this row
-          exists to surface). --%>
-          <div class="pk-editor-pills">
+          <%!-- tapa: pencil corner badge only, no phx-click — see this
+          module's own moduledoc on `edit-field` field="cover". --%>
+          <div class="pk-editor-poster">
+          <div class="pk-editor-cover">
+            <img :if={@game.cover_url} src={@game.cover_url} alt="" class="pk-editor-cover__img" />
+            <span class="pk-editor-cover__pencil" aria-hidden="true">
+              <.icon name="hero-pencil" class="size-3" />
+            </span>
+          </div>
+
+          <%!-- Same capsule as the public page: players and time are
+          read-only, nivel is the one cell that opens a sheet. --%>
+          <div class="pk-editor-facts-capsule">
+            <span :if={players_text(@game)} class="pk-editor-fact">
+              <.icon name="hero-users-micro" class="size-3" />
+              {players_text(@game)}
+            </span>
+            <span :if={tiempo_text(@game)} class="pk-editor-fact">
+              <.icon name="hero-clock-micro" class="size-3" />
+              {tiempo_text(@game)}
+            </span>
             <button
               type="button"
-              class="pk-editor-pill pk-editor-pill--editable"
+              class="pk-editor-pill pk-editor-pill--editable pk-editor-fact"
               data-pk-pressable="true"
               phx-click="edit-field"
               phx-value-field="weight_band"
@@ -1246,94 +1280,116 @@ defmodule PukllayClubWeb.Admin.GameLive.Form do
               </span>
             </button>
           </div>
-
-          <%!-- tapa: pencil corner badge only, no phx-click — see this
-          module's own moduledoc on `edit-field` field="cover". --%>
-          <div class="pk-editor-cover">
-            <img :if={@game.cover_url} src={@game.cover_url} alt="" class="pk-editor-cover__img" />
-            <span class="pk-editor-cover__pencil" aria-hidden="true">
-              <.icon name="hero-pencil" class="size-3" />
-            </span>
           </div>
 
-          <button
-            type="button"
-            class="pk-editor-title"
-            data-pk-pressable="true"
-            phx-click="edit-field"
-            phx-value-field="name"
-          >
-            {@draft.name}
-            <span class="pk-editor-pencil" aria-hidden="true">
-              <.icon name="hero-pencil" class="size-3" />
-            </span>
-          </button>
+          <div class="pk-editor-reading">
+          <div class="pk-editor-sheet">
+            <button
+              type="button"
+              class="pk-editor-title"
+              data-pk-pressable="true"
+              phx-click="edit-field"
+              phx-value-field="name"
+            >
+              {@draft.name}
+              <span class="pk-editor-pencil" aria-hidden="true">
+                <.icon name="hero-pencil" class="size-3" />
+              </span>
+            </button>
 
-          <span :if={@game.section_names != []} class="pk-editor-section-chip">
-            {hd(@game.section_names)}
-          </span>
+            <div :if={@game.section_names != []} class="pk-editor-sections">
+              <span :for={name <- @game.section_names} class="pk-editor-section-chip">
+                {name}
+              </span>
+            </div>
 
-          <button
-            :if={@draft.description}
-            type="button"
-            class="pk-editor-desc"
-            data-pk-pressable="true"
-            phx-click="edit-field"
-            phx-value-field="description"
-          >
-            <span class="pk-editor-desc__text">{@draft.description}</span>
-            <span class="pk-editor-pencil" aria-hidden="true">
-              <.icon name="hero-pencil" class="size-3" />
-            </span>
-          </button>
+            <p :if={@draft.description} class="pk-editor-kicker">Sobre este juego</p>
+            <button
+              :if={@draft.description}
+              type="button"
+              class="pk-editor-desc"
+              data-pk-pressable="true"
+              phx-click="edit-field"
+              phx-value-field="description"
+            >
+              <span class="pk-editor-desc__text">{@draft.description}</span>
+              <span class="pk-editor-pencil" aria-hidden="true">
+                <.icon name="hero-pencil" class="size-3" />
+              </span>
+            </button>
 
-          <dl class="pk-editor-facts">
-            <div>
-              <dt>Año</dt>
-              <dd>{value_or_dash(@game.year_published)}</dd>
-            </div>
-            <div>
-              <dt>Diseñadores</dt>
-              <dd>{join_names(@game.designers)}</dd>
-            </div>
-            <div>
-              <dt>Ilustradores</dt>
-              <dd>{join_names(@game.artists)}</dd>
-            </div>
-            <div>
-              <dt>Mecánicas</dt>
-              <dd>{mechanics_text(@game)}</dd>
-            </div>
-            <div>
-              <dt>Temáticas</dt>
-              <dd>{themes_text(@game)}</dd>
-            </div>
-          </dl>
+            <dl class="pk-spec-list">
+              <div :if={@game.year_published} class="pk-spec-row pk-spec-row--wide">
+                <dt>Año</dt>
+                <dd>{@game.year_published}</dd>
+              </div>
+              <div class="pk-fact-cols">
+                <div :if={@game.designers != []} class="pk-fact-col">
+                  <dt>Diseñadores</dt>
+                  <dd><GameChips.chip_row terms={@game.designers} limit={99} /></dd>
+                </div>
+                <div :if={@game.artists != []} class="pk-fact-col">
+                  <dt>Ilustradores</dt>
+                  <dd><GameChips.chip_row terms={@game.artists} limit={99} /></dd>
+                </div>
+                <div :if={mechanic_labels(@game) != []} class="pk-fact-col">
+                  <dt>Mecánicas</dt>
+                  <dd><GameChips.chip_row terms={mechanic_labels(@game)} limit={99} /></dd>
+                </div>
+                <div :if={theme_labels(@game) != []} class="pk-fact-col">
+                  <dt>Temáticas</dt>
+                  <dd><GameChips.chip_row terms={theme_labels(@game)} limit={99} /></dd>
+                </div>
+              </div>
+            </dl>
 
-          <div class="pk-editor-divider"></div>
+            <div :if={@game.bgg_id} class="pk-editor-bgg">
+              <div class="pk-bgg-label">Comunidad BGG</div>
+              <div class="pk-bgg-row">
+                <span :if={@game.bgg_rating} class="pk-bgg-stat">
+                  <span class="pk-bgg-num">{bgg_rating(@game.bgg_rating)}</span>
+                  <span class="pk-bgg-lbl">Valoración</span>
+                </span>
+                <span :if={@game.bgg_weight} class="pk-bgg-stat">
+                  <span class="pk-bgg-num">{bgg_weight(@game.bgg_weight)}</span>
+                  <span class="pk-bgg-lbl">Peso</span>
+                </span>
+                <span :if={@game.bgg_rank} class="pk-bgg-stat">
+                  <span class="pk-bgg-num">#{@game.bgg_rank}</span>
+                  <span class="pk-bgg-lbl">Ranking</span>
+                </span>
+              </div>
+            </div>
+          </div>
 
-          <%!-- D-31, plan 01.8.2-21: the Copias stepper — deliberately NOT
+          <div class="pk-editor-club">
+            <p class="pk-editor-kicker">En el club</p>
+            <div class="pk-editor-divider"></div>
+
+            <%!-- D-31, plan 01.8.2-21: the Copias stepper — deliberately NOT
           `editable_row/1` (D-23 puts steppers out of that anatomy's
           scope). Writes copy rows directly, immediately — see this
           module's own moduledoc. --%>
-          <AdminComponents.stepper_row
-            label="Copias"
-            value={to_string(length(@copies))}
-            decrement_event="copias-decrement"
-            increment_event="copias-increment"
-          />
-          <AdminComponents.editable_row
-            label="Estante"
-            value={estante_value(@copy_context, @copies)}
-            phx-click="edit-field"
-            phx-value-field="shelf_id"
-          />
-          <AdminComponents.editable_row
-            label="Es una expansión"
-            value={if @draft.is_expansion, do: "Sí", else: "No"}
-            phx-click="edit-field"
-            phx-value-field="is_expansion"
-          />
+            <AdminComponents.stepper_row
+              label="Copias"
+              value={to_string(length(@copies))}
+              decrement_event="copias-decrement"
+              increment_event="copias-increment"
+            />
+            <AdminComponents.editable_row
+              label="Estante"
+              value={estante_value(@copy_context, @copies)}
+              phx-click="edit-field"
+              phx-value-field="shelf_id"
+            />
+            <AdminComponents.editable_row
+              label="Es una expansión"
+              value={if @draft.is_expansion, do: "Sí", else: "No"}
+              phx-click="edit-field"
+              phx-value-field="is_expansion"
+            />
+          </div>
+          </div>
         </div>
       </div>
 

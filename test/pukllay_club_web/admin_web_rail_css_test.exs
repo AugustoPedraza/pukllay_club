@@ -156,15 +156,14 @@ defmodule PukllayClubWeb.AdminWebRailCssTest do
   defp closing_brace(<<"{", rest::binary>>, at, depth), do: closing_brace(rest, at + 1, depth + 1)
   defp closing_brace(<<_byte, rest::binary>>, at, depth), do: closing_brace(rest, at + 1, depth)
 
-  describe "the rail declares no gap; the slot carries the spacing (RAIL-01 precision)" do
-    test "the base rail rule declares no gap of any kind, and is not the --empty rule" do
+  describe "the rail spaces its covers; the slot carries the spacing (RAIL-01 precision)" do
+    test "the base rail rule spaces the covers, and is not the --empty rule" do
       src = screens()
       base = rule_body!(src, @rail)
       empty = rule_body!(src, @rail_empty)
 
-      refute Regex.match?(~r/(?<![-\w])(?:row-|column-)?gap\s*:/, base),
-             "The base `#{@rail}` rule declares a gap. The 44px pitch comes only from the slot's " <>
-               "column plus its margins; a rail gap would add to it."
+      assert declared_value(base, "gap") == "12px",
+             "The base `#{@rail}` rule spaces the covers. The plus no longer sits between them."
 
       assert declared_value(empty, "gap") == "12px",
              "`#{@rail_empty}` must declare `gap: 12px` - the split is pinned, not a ban on gap in the family."
@@ -282,6 +281,37 @@ defmodule PukllayClubWeb.AdminWebRailCssTest do
 
     test "the motion is gated on the trigger, not undone by a per-selector reduce override" do
       refute screens() =~ "prefers-reduced-motion: reduce"
+    end
+
+    test "the estante picker keeps space under the last shelf" do
+      body = rule_body!(estantes(), ".pk-estantes-sheet--full .pk-admin-sheet__rows")
+
+      assert declared_value!(body, "padding-bottom", ".pk-estantes-sheet--full .pk-admin-sheet__rows") ==
+               "48px"
+    end
+
+    test "an estante sheet is not pinned to the top of the screen" do
+      refute estantes() =~ ~r/(?<![\w-])top:\s*24px/,
+             "The placement sheet was stretched from 24px under the top of the screen to the bottom."
+    end
+
+    test "admin sheets slide in with the shared motion tokens" do
+      components =
+        "../../assets/css/admin/components.css"
+        |> Path.expand(__DIR__)
+        |> File.read!()
+        |> strip_comments()
+
+      assert components =~ "@keyframes pk-admin-sheet-in"
+      assert components =~ "animation: pk-admin-sheet-in var(--duration-slow) var(--ease-standard)"
+    end
+
+    test "the estantes add button is the palette purple with white ink" do
+      body = rule_body!(estantes(), ".pk-estantes-add")
+
+      assert declared_value!(body, "background", ".pk-estantes-add") == "var(--color-primary)"
+
+      assert declared_value!(body, "color", ".pk-estantes-add") == "var(--color-primary-content)"
     end
 
     test "the two screens' landing durations stay separate" do

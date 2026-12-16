@@ -31,11 +31,10 @@
 //      by `rootMargin`, so ANDing a check against it back in always fires
 //      later than the `rootMargin`'s own compensation (D-15).
 //   3. D-08's pinned search row: the SAME `#juegos-search-wrap` (never a
-//      second, synced copy) hides on scroll-down and returns on
-//      scroll-up, never while `#juegos-search-input` is focused and never
-//      within 140px of the top — ported verbatim from
-//      `assets/js/hooks/admin_rail.js`'s own D-19n mechanism (D-18:
-//      per-screen-owns-its-hook, a copy, not a shared import).
+//      second, synced copy) hides on scroll-down. It stays hidden while
+//      scrolling back up through the list — bringing it back there slides
+//      the bar over the sticky section caption. It returns only within
+//      140px of the top, or while `#juegos-search-input` is focused.
 //
 // Plus one unrelated job kept from before: scroll a freshly-created
 // draft's row into view once (D-37 gate 4, 076's `.fresh` pattern) — the
@@ -196,12 +195,28 @@ export default {
         this.cancelPendingGrowth()
         this.searchWrap.setAttribute("data-pinned-hidden", "true")
         this.applyEffectivePinnedPx(0)
-      } else {
-        this.searchWrap.removeAttribute("data-pinned-hidden")
-        if (wasHidden) this.scheduleGrowth()
       }
+      // Scrolling up, away from the top, does not reveal the row. The
+      // caption stays stuck under the header; the search returns only via
+      // the near-top / focused branch above.
     }
     window.addEventListener("scroll", this.onScroll, { passive: true })
+
+    // The admin header is sticky and publishes its real height as
+    // --pk-header-h (layouts.ex .CatalogNav). IntersectionObserver's
+    // rootMargin is immutable after construction, so when that height
+    // changes on a breakpoint reflow the observer must be rebuilt or it
+    // would keep pinning against the OLD header while the CSS sticky
+    // offsets already moved. rAF defers one frame so .CatalogNav's own
+    // ResizeObserver has published the new value before we read it.
+    this.onResize = () => {
+      if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame)
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null
+        this.setupPinObserver()
+      })
+    }
+    window.addEventListener("resize", this.onResize, { passive: true })
 
     this.setupPinObserver()
     this.scrollFreshIntoView()
@@ -225,6 +240,8 @@ export default {
   destroyed() {
     this.el.removeEventListener("click", this.onClick)
     window.removeEventListener("scroll", this.onScroll)
+    window.removeEventListener("resize", this.onResize)
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame)
     this.pinObserver?.disconnect()
     // Plan 01.8.3-11: cancel any pending growth AND remove the listener it
     // added — a `transitionend` handler left on a detached-but-not-yet-
@@ -238,14 +255,24 @@ export default {
     if (sentinels.length === 0) return
 
     // Plan 01.8.3-11: both the rootMargin below and the callback's own
-    // boundingClientRect threshold now read `this.effectivePinnedPx` (0 or
+    // boundingClientRect threshold read `this.effectivePinnedPx` (0 or
     // `this.pinnedBandPx`) instead of the row's static full height alone —
     // the same value `applyEffectivePinnedPx` just wrote to the custom
     // property, so the pin trigger and the sticky offset can never
     // disagree about where pinned begins. Falls back to `pinnedBandPx` if
     // called before `effectivePinnedPx` is set (defensive only — mounted()
     // always sets it before the first call).
-    const threshold = this.effectivePinnedPx ?? this.pinnedBandPx
+    //
+    // 2026-12-14: the caption's CSS sticky offset is now
+    // `calc(--pk-header-h + --pk-juegos-pinned-h)`, so the threshold must
+    // carry the SAME header term. Without it `data-pinned` flips a whole
+    // header-height too early and the band paints on a caption still in
+    // document flow. The header publishes its real height on :root, with
+    // `0px` as the safe fallback for a non-sticky page.
+    const headerRaw = getComputedStyle(document.documentElement).getPropertyValue("--pk-header-h")
+    const headerPx = parseFloat(headerRaw)
+    const headerOffset = Number.isNaN(headerPx) ? 0 : headerPx
+    const threshold = headerOffset + (this.effectivePinnedPx ?? this.pinnedBandPx)
     this.pinObserver = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {

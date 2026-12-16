@@ -32,11 +32,11 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
   describe "the idle state (D-08, D-19j)" do
     setup :register_and_log_in_staff
 
-    test "renders the prompt and the field, and nothing else below (D-19j)", %{conn: conn} do
+    test "renders the search and, with no estantes, only the empty room", %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/admin/estantes")
 
-      assert html =~ "¿Qué juego buscás?"
       assert html =~ "Buscá un juego"
+      assert html =~ "Todavía no hay estantes."
       assert html =~ "Todavía no buscaste ningún juego."
 
       refute html =~ "pk-rail\""
@@ -44,13 +44,15 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       refute html =~ "estantes-suggestions"
     end
 
-    test "renders no estante list and no pending-game list", %{conn: conn} do
+    test "the room lists each estante and keeps unplaced game names off it", %{conn: conn} do
       shelf_fixture(%{name: "Estante Norte"})
       copy_fixture(%{game_id: game_fixture(%{name: "Sin lugar aún"}).id})
 
       {:ok, _lv, html} = live(conn, ~p"/admin/estantes")
 
-      refute html =~ "Estante Norte"
+      assert html =~ "Estante Norte"
+      assert html =~ "Vacío"
+      assert html =~ "Sin ubicar"
       refute html =~ "Sin lugar aún"
     end
 
@@ -257,7 +259,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
 
       html = lv |> element(".pk-estantes-search__clear") |> render_click()
 
-      assert html =~ "¿Qué juego buscás?"
+      assert html =~ "Estante Norte"
       refute html =~ "estante-copy-#{copy.id}"
     end
   end
@@ -390,8 +392,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       assert fresh.position == 0
     end
 
-    test "choosing a non-empty estante renders a + slot before, between and after every box; tapping one commits at that exact index",
-         %{conn: conn} do
+    test "choosing an estante places the copy at the end and closes the sheet", %{conn: conn} do
       shelf = shelf_fixture(%{name: "Estante Lleno"})
       a = copy_fixture(%{game_id: game_fixture(%{name: "A"}).id})
       b = copy_fixture(%{game_id: game_fixture(%{name: "B"}).id})
@@ -405,12 +406,34 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       lv |> element("#suggestion-#{new_copy.id}") |> render_click()
 
       html = lv |> element("#donde-va-shelf-#{shelf.id}") |> render_click()
-      assert count_occurrences(html, "pk-donde-va-slot") == 3
 
-      render_click(lv, "donde-va-commit", %{"index" => "1"})
+      assert html =~ "Juego ubicado"
+      refute html =~ "pk-donde-va-slot"
+      refute html =~ "donde-va-sheet"
 
       positions = shelf.id |> Shelves.copies_on_shelf() |> Enum.map(&{&1.id, &1.position})
-      assert positions == [{a.id, 0}, {new_copy.id, 1}, {b.id, 2}]
+      assert positions == [{a.id, 0}, {b.id, 1}, {new_copy.id, 2}]
+    end
+
+    test "choosing another estante moves the copy to the end of that one", %{conn: conn} do
+      origin = shelf_fixture(%{name: "Origen"})
+      dest = shelf_fixture(%{name: "Destino"})
+      staying = copy_fixture(%{game_id: game_fixture(%{name: "Queda"}).id})
+      {:ok, _} = Shelves.place_copy(staying.id, dest.id, 0)
+      moving = copy_fixture(%{game_id: game_fixture(%{name: "Se muda"}).id})
+      {:ok, _} = Shelves.place_copy(moving.id, origin.id, 0)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
+      render_change(lv, "search", %{"q" => "se muda"})
+      lv |> element("#suggestion-#{moving.id}") |> render_click()
+      render_click(lv, "open-mover", %{})
+      html = lv |> element("#donde-va-shelf-#{dest.id}") |> render_click()
+
+      assert html =~ "Juego movido"
+      assert Shelves.copies_on_shelf(origin.id) == []
+
+      positions = dest.id |> Shelves.copies_on_shelf() |> Enum.map(&{&1.id, &1.position})
+      assert positions == [{staying.id, 0}, {moving.id, 1}]
     end
 
     # WR-03 regression: these events are normally fired only with server-
@@ -426,17 +449,16 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
       render_change(lv, "search", %{"q" => "nueva llegada"})
       lv |> element("#suggestion-#{new_copy.id}") |> render_click()
-      lv |> element("#donde-va-shelf-#{shelf.id}") |> render_click()
 
       html = render_click(lv, "donde-va-commit", %{"index" => "not-a-number"})
-      assert html =~ "pk-donde-va-slot"
+      assert html =~ "¿Dónde va?"
 
-      # Nothing committed — the copy sheet is still open, and the LiveView
-      # keeps working after the bad payload.
-      render_click(lv, "donde-va-commit", %{"index" => "0"})
+      # Nothing committed — the sheet is still the estante list, and picking
+      # one afterwards still places the copy.
+      lv |> element("#donde-va-shelf-#{shelf.id}") |> render_click()
 
       positions = shelf.id |> Shelves.copies_on_shelf() |> Enum.map(&{&1.id, &1.position})
-      assert positions == [{new_copy.id, 0}, {a.id, 1}]
+      assert positions == [{a.id, 0}, {new_copy.id, 1}]
     end
 
     test "a move keeps the copy in its old spot until the new one is chosen; cancelling changes nothing",
@@ -533,8 +555,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
   describe "the \"+\" slots and «¿Qué juego va acá?» (D-08, plan 01.8.2-16 Task 2)" do
     setup :register_and_log_in_staff
 
-    test "the rail renders exactly two + slots, one on each side of the selected cover",
-         %{conn: conn} do
+    test "an open shelf has one floating add button and no inline empty slots", %{conn: conn} do
       shelf = shelf_fixture(%{name: "Estante Norte"})
       a = copy_fixture(%{game_id: game_fixture(%{name: "A"}).id})
       b = copy_fixture(%{game_id: game_fixture(%{name: "B"}).id})
@@ -544,10 +565,39 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       {:ok, _} = Shelves.place_copy(c.id, shelf.id, 2)
 
       {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
-      render_change(lv, "search", %{"q" => "b"})
-      html = lv |> element("#suggestion-#{b.id}") |> render_click()
+      html = lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
 
-      assert count_occurrences(html, "pk-estantes-slot") == 2
+      assert html =~ ~s(id="estantes-add")
+      refute html =~ "pk-estantes-slot"
+    end
+
+    test "the add sheet keeps its search above the scrolling list", %{conn: conn} do
+      shelf = shelf_fixture(%{name: "Estante Norte"})
+      placed = copy_fixture(%{game_id: game_fixture(%{name: "Puesto"}).id})
+      {:ok, _} = Shelves.place_copy(placed.id, shelf.id, 0)
+      _unplaced = copy_fixture(%{game_id: game_fixture(%{name: "Suelto"}).id})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
+      lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
+      html = lv |> element("#estantes-add") |> render_click()
+
+      assert html =~
+               ~r/pk-admin-sheet__commit[\s\S]*id="que-va-aca-search-form"[\s\S]*pk-admin-sheet__rows/
+    end
+
+    test "the floating add button places the game at the end of the shelf", %{conn: conn} do
+      shelf = shelf_fixture(%{name: "Estante Norte"})
+      first = copy_fixture(%{game_id: game_fixture(%{name: "Primero"}).id})
+      {:ok, _} = Shelves.place_copy(first.id, shelf.id, 0)
+      incoming = copy_fixture(%{game_id: game_fixture(%{name: "Nuevo"}).id})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
+      lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
+      lv |> element("#estantes-add") |> render_click()
+      lv |> element("#que-va-aca-unplaced-#{incoming.id}") |> render_click()
+
+      positions = shelf.id |> Shelves.copies_on_shelf() |> Enum.map(&{&1.id, &1.position})
+      assert positions == [{first.id, 0}, {incoming.id, 1}]
     end
 
     test "each + carries its 0-based index and opens the sheet bound to that exact slot",
@@ -890,7 +940,42 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
     test "an unknown copy id is ignored — the page falls back to the normal idle state", %{conn: conn} do
       {:ok, _lv, html} = live(conn, ~p"/admin/estantes?copy=999999")
 
-      assert html =~ "¿Qué juego buscás?"
+      assert html =~ "Buscá un juego"
+      refute html =~ "pk-estantes-cover--lifted"
+    end
+  end
+
+  describe "the salon board" do
+    setup :register_and_log_in_staff
+
+    test "opening an estante shows its boxes from left to right", %{conn: conn} do
+      shelf = shelf_fixture(%{name: "Estante Norte"})
+      first = copy_fixture(%{game_id: game_fixture(%{name: "Primero"}).id})
+      second = copy_fixture(%{game_id: game_fixture(%{name: "Segundo"}).id})
+      {:ok, _} = Shelves.place_copy(first.id, shelf.id, 0)
+      {:ok, _} = Shelves.place_copy(second.id, shelf.id, 1)
+
+      {:ok, lv, html} = live(conn, ~p"/admin/estantes")
+
+      assert html =~ "2 cajas"
+      refute html =~ "estante-copy-"
+
+      html = lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
+
+      first_at = html |> :binary.match("estante-copy-#{first.id}") |> elem(0)
+      second_at = html |> :binary.match("estante-copy-#{second.id}") |> elem(0)
+      assert first_at < second_at
+    end
+
+    test "an empty estante offers its first box", %{conn: conn} do
+      shelf = shelf_fixture(%{name: "Estante Sur"})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/estantes")
+      html = lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
+
+      assert html =~ "Este estante está vacío."
+      assert html =~ "Poner un juego"
+      refute html =~ "id=\"estantes-rail\""
     end
   end
 

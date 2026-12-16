@@ -180,6 +180,34 @@ defmodule PukllayClub.Catalog.Sections do
   end
 
   @doc """
+  Adds `game_id` to the Outlet section at `price` (whole pesos). A price
+  of zero or anything that is not a positive integer is
+  `{:error, :invalid_price}`. Calling `add_game/2` on Outlet is
+  `{:error, :price_required}` — a sale row never stores a member without
+  a price.
+  """
+  def add_game(%Section{kind: :manual, outlet: true} = section, game_id, price) when is_integer(price) and price > 0 do
+    Repo.transaction(fn ->
+      if already_member?(section.id, game_id) do
+        Repo.rollback(:already_member)
+      else
+        Repo.insert!(%SectionGame{
+          section_id: section.id,
+          game_id: game_id,
+          position: next_member_position(section.id),
+          price: price
+        })
+
+        section
+      end
+    end)
+  end
+
+  def add_game(%Section{kind: :manual, outlet: true}, _game_id, _price), do: {:error, :invalid_price}
+
+  def add_game(%Section{kind: :manual, outlet: true}, _game_id), do: {:error, :price_required}
+
+  @doc """
   Adds `game_id` to `section` at the next position (D-25). Only
   `:manual` sections accept members — `:weight_band`/`:recent` sections
   return `{:error, :automatic_section}` (their membership is a rule, D-20/
@@ -187,6 +215,8 @@ defmodule PukllayClub.Catalog.Sections do
   game already in the section, and `{:error, :featured_full}` when the
   featured section already holds `@featured_cap` games (D-26) — the count
   check and the insert run inside the same transaction (T-01.8.1-56).
+  Outlet refuses this arity (`{:error, :price_required}`): a sale row
+  always goes through `add_game/3`.
   """
   def add_game(%Section{kind: :manual} = section, game_id) do
     Repo.transaction(fn ->
@@ -205,6 +235,51 @@ defmodule PukllayClub.Catalog.Sections do
   end
 
   def add_game(%Section{}, _game_id), do: {:error, :automatic_section}
+
+  @doc """
+  Sets the sale price of a game already in Outlet. Unknown membership is
+  `{:error, :not_member}`.
+  """
+  def update_price(%Section{outlet: true} = section, game_id, price) when is_integer(price) and price > 0 do
+    case Repo.get_by(SectionGame, section_id: section.id, game_id: game_id) do
+      nil ->
+        {:error, :not_member}
+
+      row ->
+        row
+        |> change(price: price)
+        |> Repo.update()
+        |> case do
+          {:ok, _row} -> {:ok, section}
+          {:error, changeset} -> {:error, changeset}
+        end
+    end
+  end
+
+  def update_price(%Section{outlet: true}, _game_id, _price), do: {:error, :invalid_price}
+
+  @doc "The Outlet price for `game_id`, or nil when it is not for sale."
+  def outlet_price(game_id) when is_integer(game_id) do
+    Repo.one(
+      from sg in SectionGame,
+        join: s in Section,
+        on: s.id == sg.section_id,
+        where: sg.game_id == ^game_id and s.outlet == true,
+        select: sg.price
+    )
+  end
+
+  @doc "Whole pesos as `$15.000`."
+  def format_price(price) when is_integer(price) and price >= 0 do
+    formatted =
+      price
+      |> Integer.to_string()
+      |> String.reverse()
+      |> String.replace(~r/(\d{3})(?=\d)/, "\\1.")
+      |> String.reverse()
+
+    "$#{formatted}"
+  end
 
   @doc """
   Places `game_id` in `section` at the chosen gap `slot` — the positional

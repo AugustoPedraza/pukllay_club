@@ -971,7 +971,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
         </button>
       </:nav_search>
       <:nav_menu :if={not @rendered_results}>
-        <Layouts.category_menu rows={index_rows(assigns)} />
+        <Layouts.category_menu rows={index_rows(assigns)} inert={@search_expanded} />
       </:nav_menu>
       <:subnav :if={not @rendered_results}>
         <div class="pk-chip-nav-wrap">
@@ -1255,6 +1255,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
                 id={id}
                 game={game}
                 from={@from_query}
+                store
               />
               <%!-- Permanent trailing skeleton placeholders, mirroring
               carousel_row.ex's own comment verbatim: non-stream items in a

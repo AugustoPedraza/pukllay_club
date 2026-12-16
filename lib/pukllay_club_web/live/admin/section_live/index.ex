@@ -30,13 +30,13 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   happens.
 
   The destacada's rail is the page's ONE add control (D-19j, RAIL-01,
-  RAIL-05): every gap between covers, and both ends, is a real "+" button
-  that opens the «¿Qué juego va acá?» sheet at that exact spot. Picking a
-  game already in the row moves it there instead of duplicating it
-  (ADD-05), and at the featured cap every "+" dims but stays a live control
-  that explains the cap when tapped (RAIL-04). The older inline add field
-  and its results block are gone from this page; `Admin.SectionLive.Edit`
-  keeps its own until the page it belongs to is rebuilt.
+  RAIL-05): a single "+" after the last cover opens the «¿Qué juego va
+  acá?» sheet and the pick lands at the end. Picking a game already in
+  the row moves it there instead of duplicating it (ADD-05), and at the
+  featured cap that "+" dims but stays a live control that explains the
+  cap when tapped (RAIL-04). The older inline add field and its results
+  block are gone from this page; `Admin.SectionLive.Edit` keeps its own
+  until the page it belongs to is rebuilt.
 
   No delete action exists anywhere on this screen (E6 empty: cannot occur
   at launch since plan 10's migration seeds 3 sections plus an empty
@@ -569,13 +569,18 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   attr :index, :integer, required: true
   attr :names, :list, required: true
   attr :full, :boolean, default: false
+  attr :end_slot, :boolean, default: false
 
   defp web_slot(assigns) do
     ~H"""
     <button
       type="button"
       id={"web-slot-#{@index}"}
-      class={["pk-admin-web-slot", @full && "pk-admin-web-slot--full"]}
+      class={[
+        "pk-admin-web-slot",
+        @full && "pk-admin-web-slot--full",
+        @end_slot && "pk-admin-web-slot--end"
+      ]}
       data-pk-pressable="true"
       phx-click="open-add-sheet"
       phx-value-index={@index}
@@ -586,7 +591,8 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
     """
   end
 
-  defp kind_tag_label(:manual), do: "personalizada"
+  defp kind_tag_label(%{outlet: true}), do: "venta"
+  defp kind_tag_label(%{kind: :manual}), do: "personalizada"
   defp kind_tag_label(_automatic), do: "automática"
 
   defp other_section_meta(%{kind: :manual} = section) do
@@ -659,8 +665,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
             role="group"
             aria-labelledby="web-destacada-name"
           >
-            <%= for {member, index} <- Enum.with_index(@featured_members) do %>
-              <.web_slot index={index} names={member_names(@featured_members)} full={@slots_full} />
+            <%= for member <- @featured_members do %>
               <button
                 type="button"
                 id={"web-cover-#{member.game_id}"}
@@ -691,6 +696,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
               index={length(@featured_members)}
               names={member_names(@featured_members)}
               full={@slots_full}
+              end_slot={@featured_members != []}
             />
             <span :if={@featured_members == []} class="pk-admin-web-rail__hint">
               Tocá + para elegir el primer juego.
@@ -734,7 +740,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
                 opens_page
               >
                 <:trailing>
-                  <AdminComponents.kind_tag label={kind_tag_label(section.kind)} />
+                  <AdminComponents.kind_tag label={kind_tag_label(section)} />
                   <AdminComponents.count_pill
                     :if={other_section_count(section)}
                     count={other_section_count(section)}
@@ -744,7 +750,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
             </div>
           </div>
 
-          <div :if={@reorder_mode} id="web-otras-reorder">
+          <div :if={@reorder_mode} id="web-otras-reorder" phx-hook="AdminReorder">
             <AdminComponents.reorder_row
               :for={section <- @other_sections}
               id={"reorder-section-#{section.id}"}
@@ -800,6 +806,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
       <AdminComponents.sheet
         :if={@create_sheet}
         id="web-create-sheet"
+        class="pk-admin-web-sheet"
         title="Nueva fila"
         open
         on_close={JS.push("close-create-sheet")}
@@ -881,6 +888,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
             :for={game <- @add_sheet.recent}
             id={"web-add-sheet-recent-#{game.id}"}
             cover={game.thumbnail_url}
+            cover_frame
             name={game.name}
             phx-click="add-sheet-pick"
             phx-value-game-id={game.id}
@@ -895,6 +903,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
             :for={game <- @add_sheet.results}
             id={"web-add-result-#{game.id}"}
             cover={game.thumbnail_url}
+            cover_frame
             name={game.name}
             meta={if game.id in @add_sheet.snapshot_ids, do: "Ya está en la fila · pasa a este lugar"}
             phx-click="add-sheet-pick"

@@ -783,6 +783,42 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       assert css =~ ~r/\.pk-admin-sheet\s*\{[^}]*border-radius:\s*18px/s
       assert css =~ ~r/\.pk-admin-sheet__grabber\s*\{[^}]*width:\s*36px/s
     end
+
+    # Sketch 065 K3: with the soft keyboard open the sheet sits on the
+    # keyboard, its height shrinks to the space above it, and it is not
+    # pushed off the top of the screen. `bottom: 0` pins the sheet to the
+    # layout viewport, which iOS does not shrink when the keyboard opens.
+    test "the sheet rests on the soft keyboard and shrinks to stay on screen" do
+      css = components_css()
+
+      assert css =~
+               ~r/\.pk-admin-sheet\s*\{[^}]*bottom:\s*var\(--pk-keyboard-inset,\s*0px\)/s,
+             "The sheet's bottom must follow --pk-keyboard-inset. A literal 0 " <>
+               "leaves the fields under the keyboard."
+
+      assert css =~
+               ~r/\.pk-admin-sheet\s*\{[^}]*max-height:\s*min\(85vh,\s*calc\(100%\s*-\s*var\(--pk-keyboard-inset,\s*0px\)\)\)/s,
+             "The 85vh cap must also shrink by the keyboard inset, or a tall " <>
+               "sheet runs off the top of the screen once it is lifted."
+    end
+
+    test "at desktop width the same sheet is a centered modal" do
+      css = components_css()
+
+      assert css =~
+               ~r/@media \(min-width: 48rem\) \{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s
+
+      assert css =~ ~r/\.pk-admin-sheet__grabber\s*\{[^}]*display:\s*none/s
+
+      assert css =~
+               ~r/@media \(min-width: 48rem\) \{[\s\S]*\.pk-admin-sheet\s*\{[^}]*border-radius:\s*16px/s
+
+      assert css =~
+               ~r/\.pk-admin-overlay-root\.pk-admin-overlay--open \.pk-admin-sheet__header\s*\{[^}]*padding-top:\s*16px/s
+
+      assert css =~
+               ~r/\.pk-admin-overlay-root\.pk-admin-overlay--open \.pk-admin-sheet__rows\s*\{[^}]*padding-bottom:\s*16px/s
+    end
   end
 
   describe "assets/js/hooks/admin_sheet.js" do
@@ -803,6 +839,37 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       refute js =~ ~r/import.*core_components/i
       refute js =~ ~r/CoreComponents\.(show|hide)\(/
       refute js =~ ~r/(?<![.\w])(show|hide)\(\s*(js|%JS\{\})/
+    end
+
+    test "lifts an open sheet with the visual viewport and clears the lift when it closes" do
+      js =
+        admin_sheet_js()
+        |> String.split("\n")
+        |> Enum.reject(&(String.trim(&1) =~ ~r{^(//|/\*|\*)}))
+        |> Enum.join("\n")
+
+      assert js =~ "window.visualViewport",
+             "admin_sheet.js must read visualViewport. The layout viewport does not shrink on iOS when the keyboard opens."
+
+      assert js =~ ~r/window\.innerHeight\s*-\s*vv\.offsetTop\s*-\s*vv\.height/,
+             "The inset is the strip of layout viewport the visual viewport no longer covers."
+
+      assert js =~ ~r/covered\s*>=\s*150/,
+             "A threshold below a real keyboard keeps the address-bar show/hide from lifting the sheet."
+
+      assert js =~ ~s(setProperty("--pk-keyboard-inset"),
+             "The measured inset must be published as --pk-keyboard-inset for the sheet rule to read."
+
+      assert js =~ ~s(removeProperty("--pk-keyboard-inset"),
+             "Closing the sheet must clear the inset, or the next open starts already lifted."
+
+      assert js =~ ~r/if \(this\.isDialog \|\| !this\.panel\) return/,
+             "A centred dialog is not a bottom sheet and must not be lifted."
+
+      assert js =~ ~r/visualViewport.addEventListener\("resize"/
+      assert js =~ ~r/visualViewport.addEventListener\("scroll"/
+      assert js =~ ~r/visualViewport.removeEventListener\("resize"/
+      assert js =~ ~r/visualViewport.removeEventListener\("scroll"/
     end
 
     test "never checks visibility via a .hidden class or offsetParent — only resolved display" do

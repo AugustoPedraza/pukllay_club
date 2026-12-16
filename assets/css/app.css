@@ -1026,6 +1026,22 @@
   touch-action: manipulation;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .pk-rail {
+    cursor: grab;
+  }
+
+  .pk-rail.is-grabbing {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  .pk-rail a,
+  .pk-rail img {
+    -webkit-user-drag: none;
+  }
+}
+
 .pk-rail::-webkit-scrollbar {
   display: none;
 }
@@ -1087,8 +1103,152 @@
   width: 160px;
 }
 
+/* Juegos similares only. The cover stays the poster; the name, the weight
+   band and the rating stack under it, the way a store's similar-games row
+   does. Home shelves do not carry .pk-similar-card. */
+.pk-poster-card.pk-similar-card {
+  width: 160px;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.pk-similar-card .pk-card-caption {
+  padding: 0.5rem 0 0;
+}
+
+.pk-similar-card .pk-card-caption h3 {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 2.6em;
+}
+
+.pk-similar-meta {
+  margin: 0.125rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pk-similar-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
 .pk-poster-card.is-hero {
   width: 240px;
+}
+
+/* Home shelves and the results grid. The label sits on the cover, so this
+   one face fills the frame. Every other poster stays letterboxed. */
+.pk-store-card .pk-poster-img {
+  object-fit: cover;
+}
+
+.pk-store-card .pk-card-poster {
+  position: relative;
+}
+
+/* Landing cards. A 3px lift is the amplitude --ease-out-soft was tuned for.
+   The cover scales inside the card; the figure already clips it. */
+@media (hover: hover) and (pointer: fine) {
+  .pk-store-card {
+    transition: transform var(--duration-base) var(--ease-out-soft);
+  }
+
+  .pk-store-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .pk-store-card .pk-poster-img {
+    transition: transform var(--duration-slow) var(--ease-standard);
+  }
+
+  .pk-store-card:hover .pk-poster-img {
+    transform: scale(1.04);
+  }
+}
+
+.pk-store-scrim {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2.75rem 0.625rem 0.625rem;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-base-content) 92%, transparent) 0%,
+    color-mix(in srgb, var(--color-base-content) 72%, transparent) 46%,
+    transparent 100%
+  );
+  color: var(--color-primary-content);
+}
+
+[data-theme="dark"] .pk-store-scrim {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--color-base-100) 96%, transparent) 0%,
+    color-mix(in srgb, var(--color-base-100) 78%, transparent) 46%,
+    transparent 100%
+  );
+}
+
+.pk-store-scrim h3 {
+  color: inherit;
+}
+
+.pk-store-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.125rem;
+}
+
+.pk-store-price {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pk-sale-price {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-base-content);
+}
+
+.pk-store-band {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+
+.pk-store-rating {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--color-warning);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 /* Trailing in-row-infinite-scroll skeleton placeholders (quick task
@@ -1591,6 +1751,16 @@
   margin-top: 8px;
 }
 
+/* The mobile sheet scrolls. Keep the details button in view when the
+   preview is taller than the sheet, which is what happens for a card in
+   the last row. */
+.pk-sheet .pk-preview-cta {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--color-base-100);
+}
+
 /* Sketch 056 (2026-09-10), developer-chosen Option D ("split-by-role") for
    quick task 260910-gck, secondary-tier half: `.pk-preview-cta` (this
    card's own CTA) and `core_components.ex`'s `variant="secondary"` button
@@ -1655,7 +1825,7 @@
   transform: scale(0.9);
   transform-origin: center;
   border-radius: var(--radius-box);
-  overflow: hidden;
+  overflow: auto;
   background: var(--color-base-100);
   box-shadow: 0 28px 56px color-mix(in srgb, var(--pk-shadow-color) 38%, transparent), 0 10px 24px color-mix(in srgb, var(--pk-shadow-color) 24%, transparent);
   /* Tokens, not `220ms cubic-bezier(0.16, 1, 0.3, 1)` (debug
@@ -2291,7 +2461,14 @@ body.pk-sheet-open {
 .pk-nav-inner.is-search-open .pk-brand-wordmark,
 .pk-nav-inner.is-search-open .pk-cat-trigger {
   opacity: 0.35;
+  pointer-events: none;
   transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+/* The wordmark span is not the hit target — the home link around it is.
+   pointer-events on the span alone still navigates to /. */
+.pk-nav-inner.is-search-open a:has(.pk-brand-wordmark) {
+  pointer-events: none;
 }
 
 /* An enumerated `prefers-reduced-motion: reduce` block used to sit here,
@@ -5084,23 +5261,30 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
   min-height: 2.75rem;
 }
 
-/* 01.3-10 (gap closure G-01.3-4, UAT gap G-01.3-1 item 6): the
-   description paragraph itself. `line-height: 1.5` stays declared here.
-   `text-align: justify` is unconditional (applies at every viewport
-   width, not just desktop) per the UAT's explicit "the alignment must be
-   on desktop [too]" ask — this survives the clip-mechanism swap below
-   unchanged, because word-based justification is the right setting for
-   Spanish prose regardless of which mechanism clips the third line; no
-   float competes for that line's width any more. `overflow-wrap`/
-   `word-break: normal` are pinned explicitly so no inherited or future
-   rule introduces a break inside a word at the clip edge. */
+/* The description paragraph. `line-height: 1.5` stays declared here.
+   Alignment is left in both states: justify stretched the clamped third
+   line (that line is not the paragraph's last line, so the engine pads it
+   out) and then the open text reflowed to a different measure. Left keeps
+   the word spacing, and the right inset below keeps the line length, the
+   same whether the text is open or closed. `overflow-wrap`/`word-break:
+   normal` stay so nothing breaks a word at the clip edge. */
 .pk-desc {
   line-height: 1.5;
   margin: 0;
-  text-align: justify;
-  text-justify: inter-word;
+  text-align: left;
   overflow-wrap: normal;
   word-break: normal;
+  /* Same right inset open or closed. The clamp used to be the only state
+     with this gutter, so opening the text made every line 2.75rem wider. */
+  padding-right: 2.75rem;
+}
+
+/* Height is set in pixels by .DescReveal for the duration of the open or
+   close, then cleared. line-clamp cannot interpolate, so the hook is what
+   moves the box between the two measured heights. */
+.pk-desc.is-revealing {
+  overflow: hidden;
+  transition: height var(--duration-slow) var(--ease-standard);
 }
 
 /* 01.3-10 (gap closure G-01.3-4): native three-line clamp with a native
@@ -5191,6 +5375,23 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
 .pk-desc-toggle:active {
   transform: scale(0.88);
   background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+/* Press on the catalog buttons. The travel is a couple of pixels, so the
+   accent curve is the one this file already uses for that amplitude. */
+@media (prefers-reduced-motion: no-preference) {
+  .pk-page .btn,
+  .pk-mobile-cta-bar .btn {
+    transition: transform var(--duration-fast) var(--ease-out-soft),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+  }
+
+  .pk-page .btn:active,
+  .pk-mobile-cta-bar .btn:active {
+    transform: scale(0.98);
+  }
 }
 
 /* 01.3-12 (gap closure G-01.3-6): the actual fix. Collapsed-state-only
@@ -5361,14 +5562,11 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
   margin: 0.125rem 0 0;
 }
 
-/* Mobile CTA bar (01.1-04, sketch 005/011): visible at rest below the
-   detail layout breakpoint, driven entirely by .DetailChrome's plain
-   scroll listener (never IntersectionObserver — it throttles/suspends in
-   a backgrounded tab). .is-hidden is the "paused" state (a small nudge,
-   mid active-scroll); .is-parked is the "gone" state (once the real
-   footer enters the viewport) — two distinct classes with two distinct
-   treatments and independent lifecycles, never merged into one, and the
-   debounce timer that drives .is-hidden must never fight .is-parked.
+/* Mobile CTA bar (01.1-04, sketch 005/011): visible below the detail
+   layout breakpoint for the whole page, including the footer. The hook
+   no longer hides it on scroll or parks it when the footer arrives.
+   .is-parked and .is-hidden remain the old gone/nudge states; nothing
+   applies them now.
    Background is one step darker/tinted from its own outlined share
    button so the two never fuse into one visual mass (verify with computed
    backgroundColor, not by eye). z-index 45 sits below the mobile nav
@@ -5443,25 +5641,11 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
    body.pk-cta-parked is declared AFTER body.pk-has-cta-bar deliberately —
    the two rules have equal specificity and resolve by source order. */
 body.pk-has-cta-bar {
-  padding-bottom: 9.25rem;
-  /* --ease-standard, not --ease-out-soft. This is the largest travel of the
-     whole sweep: 9.25rem/148px collapsing to 0, which at --duration-base put
-     46.7% = a measured 68.9px (3/3 reps, 69.1px predicted) into the first
-     frame — the footer leapt two thirds of the way up in one frame and then
-     crawled. --ease-standard moves 3.2px in frame one and peaks at 35.8px.
-     Must stay on the SAME duration and curve as .pk-mobile-cta-bar above:
-     both fire on the same footerReached flag, and this padding is precisely
-     the clearance the bar occupies, so any desync between them shows up as
-     the footer and the bar sliding at different rates.
-     9.25rem/148px (G-01.2-18 task 2): derived, not chosen — subtracts back
-     out exactly what the Phase 01.2 gap-closure stacked layout (sketch 028)
-     had added: 200px (12.5rem, the stacked bar's two-row clearance) minus
-     44px (the removed share row) minus 8px (the row gap it had) = 148px,
-     landing on the exact value this rule held before the stacked layout
-     ever shipped. This paragraph's own measured collapse-travel numbers
-     above were computed against this exact value, so they are accurate
-     again without needing to re-measure. Recompute this number again if
-     the bar's internal row height ever changes. */
+  /* The bar's own box: its 0.75rem padding top and bottom, the 2.75rem
+     (44px) button, and the 1px top border. The old 9.25rem (148px) was
+     the two-row bar, and the leftover showed as an empty band between
+     the footer and this one-row button. */
+  padding-bottom: calc(0.75rem * 2 + 2.75rem + 1px);
   transition: padding-bottom var(--duration-base) var(--ease-standard);
 }
 
@@ -5471,10 +5655,8 @@ body.pk-cta-parked {
 
 /* Sticky title-echo bar (01.1-04): a condensed, title-only copy of the
    masthead's <h1> (a full facts+title+tags echo was tried and rejected as
-   overloaded), fading in under the site header once the real title has
-   scrolled fully out of view. Also parks on the same footerReached flag as
-   the CTA bar, even though it doesn't spatially overlap the footer, so
-   both retract together as a coherent pair.
+   overloaded), fading in under the site header once the cover starts
+   leaving. The name and the up button arrive together.
 
    G-01.2-22 task 1: this element's positioning moved from a flow-
    occupying value to a viewport-anchored one. The old value still put
@@ -5487,9 +5669,9 @@ body.pk-cta-parked {
    `display` toggle was ruled out instead of this change: `display` cannot
    be transitioned, and this bar's opacity/transform fade must survive.
    The "un-stick at the container boundary" behaviour the old value
-   bought is not needed here either — this bar already parks explicitly on
-   the same footerReached flag the CTA bar uses (see .is-parked below), so
-   nothing is lost by anchoring to the viewport instead.
+   bought is not needed here either — the bar stays for the rest of the
+   page once the title has left — so nothing is lost by anchoring to the
+   viewport instead.
 
    Containing-block hazard checked before trusting this (this project has
    hit this exact bug once — see detail-page-mobile-interaction.md's
@@ -5555,16 +5737,14 @@ body.pk-cta-parked {
   padding: 0.5rem 0;
   background: var(--color-base-200);
   border-bottom: 1px solid var(--color-neutral);
-  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transform: translateY(-8px);
   transition: opacity var(--duration-base) var(--ease-out-soft), transform var(--duration-base) var(--ease-out-soft);
 }
 
 .pk-title-echo.is-visible {
-  opacity: 1;
+  visibility: visible;
   pointer-events: auto;
-  transform: translateY(0);
 }
 
 .pk-title-echo.is-parked {
@@ -6194,6 +6374,122 @@ body.pk-cta-parked {
   }
 }
 
+.pk-sheet-kicker {
+  display: none;
+}
+
+/* Phone detail page, below the 48rem two-column swap. The cover runs
+   edge to edge, and the reading column comes up over it as a sheet with
+   a handle. Desktop keeps the buy-box above. The base rules those
+   selectors already have are unchanged — this query only restyles them
+   while the page is still one column. */
+@media (max-width: 47.99rem) {
+  #detail-masthead-wrap {
+    position: relative;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  #detail-page .pk-detail-masthead {
+    gap: 0;
+  }
+
+  #detail-page .pk-poster-col,
+  #detail-page .pk-poster-panel {
+    display: contents;
+  }
+
+  #detail-page .pk-poster-frame {
+    order: 1;
+  }
+
+  #detail-page .pk-poster-frame .pk-card-poster {
+    aspect-ratio: auto;
+    height: auto;
+    border-radius: 0;
+  }
+
+  #detail-page .pk-poster-frame .pk-poster-img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  #detail-page .pk-poster-frame::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5rem;
+    background: linear-gradient(to top, var(--color-base-100), transparent);
+    pointer-events: none;
+  }
+
+  #detail-page .pk-gallery-dots {
+    position: relative;
+    order: 1;
+    z-index: 4;
+    margin-top: -3rem;
+    margin-bottom: 0;
+  }
+
+  /* The players / time / weight capsule sits directly under the cover.
+     The dots stay on the art; this row starts after them. */
+  #detail-page .pk-poster-panel > .pk-facts-row {
+    order: 2;
+    position: relative;
+    z-index: 3;
+    margin: 0.5rem var(--pk-gutter) 0;
+    padding: 0.25rem 0.75rem;
+    background: var(--color-base-200);
+    border-radius: var(--radius-box);
+  }
+
+  #detail-page .pk-text-col {
+    order: 3;
+    position: relative;
+    z-index: 2;
+    margin-top: 0.75rem;
+    padding: 1.75rem var(--pk-gutter) 0;
+    background: var(--color-base-100);
+    border-radius: var(--radius-box) var(--radius-box) 0 0;
+  }
+
+  #detail-page .pk-text-col::before {
+    content: "";
+    position: absolute;
+    top: 0.625rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.25rem;
+    margin-left: -1.125rem;
+    border-radius: 9999px;
+    background: var(--color-primary);
+  }
+
+  #detail-page .pk-sheet-kicker {
+    display: block;
+    margin: 0;
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  #detail-page .pk-poster-panel > .pk-facts-row .pk-fact {
+    background: transparent;
+    border-color: transparent;
+  }
+
+  #detail-page .pk-poster-panel > .pk-facts-row .pk-fact + .pk-fact {
+    box-shadow: inset 1px 0 0 var(--color-base-300);
+  }
+
+  #detail-shelf-separator {
+    display: none;
+  }
+}
+
 /* Boundary-collapse (opt-in, Phase 01.2 gap-closure round 2, G-01.2-11/
    G-01.2-12, sketch 035; bottom-boundary arithmetic CORRECTED in gap-
    closure round 4, G-01.2-14/G-01.2-24 task 2 — see that correction below,
@@ -6674,8 +6970,20 @@ body:has(#cierre) .pk-footer {
     width: 96px;
   }
 
+  .pk-poster-card.pk-similar-card {
+    width: 132px;
+  }
+
   .pk-poster-card.is-hero {
     width: 118px;
+  }
+
+  .pk-poster-card.pk-store-card {
+    width: 168px;
+  }
+
+  .pk-poster-card.pk-store-card.is-hero {
+    width: 200px;
   }
 
   .pk-rail-wrap::before,

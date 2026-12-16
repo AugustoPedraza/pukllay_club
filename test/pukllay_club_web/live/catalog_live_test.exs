@@ -89,7 +89,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       assert grid_html(html) =~ "pk-card-caption"
     end
 
-    test "a resting grid card renders neither a weight-band label nor its descriptor (sketch 002)",
+    test "a resting grid card labels the cover with the weight band and keeps the long descriptor off it",
          %{conn: conn} do
       game_fixture(%{name: "Juego Banded", weight_band: "ingenio_estratega"})
 
@@ -103,7 +103,8 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       card_html = html |> grid_html() |> strip_preview_templates()
 
       assert card_html =~ "Juego Banded"
-      refute card_html =~ "Ingenio estratega"
+      assert card_html =~ "pk-store-scrim"
+      assert card_html =~ "Ingenio estratega"
       refute card_html =~ "Reglas de 15-20 minutos"
     end
 
@@ -1255,6 +1256,25 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
   end
 
   describe "persistent, discoverable carousel scroll controls (G-01-3)" do
+    test "a mouse can grab a shelf and drag it, and a finger keeps the native swipe" do
+      hook =
+        "lib/pukllay_club_web/components/carousel_row.ex"
+        |> File.read!()
+        |> String.split(~s(name=".CarouselScroll">), parts: 2)
+        |> Enum.at(1)
+        |> String.split("</script>", parts: 2)
+        |> hd()
+        |> String.replace(~r{//[^\n]*}, "")
+        |> String.replace(~r/\s+/, " ")
+
+      assert hook =~ ~s[if (e.pointerType === "touch" || e.button !== 0) return],
+             "a finger keeps the rail's native swipe; only a mouse or pen grabs it"
+
+      assert hook =~ "this.rail.scrollLeft = this.drag.scroll - dx"
+      assert hook =~ "is-grabbing"
+      assert hook =~ ~s[if (this.drag) e.preventDefault()]
+    end
+
     test "the landing render includes the rail marker and both scroll controls with Spanish aria-labels, and no inline script tag",
          %{conn: conn} do
       game_fixture(%{name: "Rail Game", tags: ["#CreaConexiones"]})

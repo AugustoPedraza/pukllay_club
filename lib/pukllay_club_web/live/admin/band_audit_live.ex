@@ -36,6 +36,9 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
      |> assign(:page_title, "Revisar niveles")
      |> assign(:loading, not connected?(socket))
      |> assign(:selected, nil)
+     |> assign(:query, "")
+     |> assign(:band_filter, nil)
+     |> assign(:filter_open, false)
      |> load_mismatches()}
   end
 
@@ -61,9 +64,45 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
   end
 
   @impl true
+  def handle_event("search", %{"q" => q}, socket) do
+    {:noreply, assign(socket, :query, String.slice(q, 0, 120))}
+  end
+
+  @impl true
+  def handle_event("open-filter", _params, socket) do
+    {:noreply, assign(socket, :filter_open, true)}
+  end
+
+  @impl true
+  def handle_event("close-filter", _params, socket) do
+    {:noreply, assign(socket, :filter_open, false)}
+  end
+
+  @impl true
+  def handle_event("set-filter", %{"band" => "all"}, socket) do
+    {:noreply, socket |> assign(:band_filter, nil) |> assign(:filter_open, false)}
+  end
+
+  def handle_event("set-filter", %{"band" => band}, socket) do
+    {:noreply, socket |> assign(:band_filter, band) |> assign(:filter_open, false)}
+  end
+
+  @impl true
   def handle_event("correct", %{"game-id" => game_id}, socket) do
     with_parsed_game_id(game_id, socket, fn int_id ->
       {:ok, _game} = BandAudit.correct_band(int_id)
+
+      socket
+      |> assign(:selected, nil)
+      |> put_flash(:info, "Nivel corregido.")
+      |> load_mismatches()
+    end)
+  end
+
+  @impl true
+  def handle_event("choose", %{"game-id" => game_id, "band" => band}, socket) do
+    with_parsed_game_id(game_id, socket, fn int_id ->
+      {:ok, _game} = BandAudit.choose_band(int_id, band)
 
       socket
       |> assign(:selected, nil)
@@ -114,6 +153,35 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
 
   defp format_weight(weight), do: :erlang.float_to_binary(weight, decimals: 2)
 
+  defp visible_mismatches(%{mismatches: mismatches, query: query, band_filter: filter}) do
+    mismatches
+    |> Enum.filter(&matches_query?(&1, query))
+    |> Enum.filter(&matches_filter?(&1, filter))
+  end
+
+  defp matches_query?(_game, ""), do: true
+
+  defp matches_query?(game, query) do
+    String.contains?(String.downcase(game.name), String.downcase(String.trim(query)))
+  end
+
+  defp matches_filter?(_game, nil), do: true
+  defp matches_filter?(%{weight_band: nil}, "none"), do: true
+  defp matches_filter?(%{weight_band: band}, band) when is_binary(band), do: true
+  defp matches_filter?(_game, _filter), do: false
+
+  defp filter_label(nil), do: "Filtrar"
+  defp filter_label("none"), do: "Sin nivel"
+  defp filter_label(band), do: band_label(band)
+
+  defp other_bands(game) do
+    implied = Vocabulary.implied_weight_band(game.bgg_weight)
+
+    Enum.reject(Vocabulary.weight_bands(), fn band ->
+      band.value == implied or band.value == game.weight_band
+    end)
+  end
+
   defp mismatch_meta(game) do
     implied = Vocabulary.implied_weight_band(game.bgg_weight)
     "#{band_label(game.weight_band)} · BGG sugiere #{band_label(implied)} (#{format_weight(game.bgg_weight)})"
@@ -130,6 +198,23 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
           {length(@mismatches)} juego{if length(@mismatches) == 1, do: "", else: "s"} cuyo nivel no coincide con su peso en BGG.
         </p>
 
+        <div :if={!@loading and @mismatches != []} class="pk-admin-niveles-tools">
+          <form id="niveles-search-form" phx-change="search" class="pk-admin-niveles-search">
+            <input
+              type="text"
+              name="q"
+              value={@query}
+              placeholder="Buscá un juego"
+              aria-label="Buscá un juego"
+              autocomplete="off"
+              phx-debounce="200"
+            />
+          </form>
+          <AdminComponents.action anatomy="a2" role="terciaria" phx-click="open-filter">
+            {filter_label(@band_filter)}
+          </AdminComponents.action>
+        </div>
+
         <div :if={@loading} class="space-y-2">
           <div :for={_n <- 1..4} class="skeleton h-10 w-full"></div>
         </div>
@@ -139,9 +224,14 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
         </div>
 
         <div :if={!@loading and @mismatches != []} id="band-mismatches">
+          <p :if={visible_mismatches(assigns) == []} class="pk-admin-niveles-subtitle">
+            Ningún juego coincide.
+          </p>
           <AdminComponents.list_row
-            :for={game <- @mismatches}
+            :for={game <- visible_mismatches(assigns)}
             id={"mismatch-#{game.id}"}
+            cover={game.thumbnail_url}
+            cover_frame
             name={game.name}
             meta={mismatch_meta(game)}
             phx-click="open-mismatch"
@@ -153,8 +243,10 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
       <AdminComponents.sheet
         :if={@selected}
         id="niveles-sheet"
+        class="pk-admin-niveles-sheet"
         title={@selected.name}
         subtitle={"Nivel actual: #{band_label(@selected.weight_band)}"}
+        cover={@selected.thumbnail_url}
         open
         on_close={JS.push("close-mismatch")}
       >
@@ -170,6 +262,33 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
           phx-click="keep"
           phx-value-game-id={@selected.id}
         />
+        <.niveles_row
+          :for={band <- other_bands(@selected)}
+          title={"Pasar a #{band.label}"}
+          hint={band.descriptor}
+          phx-click="choose"
+          phx-value-game-id={@selected.id}
+          phx-value-band={band.value}
+        />
+      </AdminComponents.sheet>
+
+      <AdminComponents.sheet
+        :if={@filter_open}
+        id="niveles-filter-sheet"
+        class="pk-admin-niveles-sheet"
+        title="Filtrar"
+        open
+        on_close={JS.push("close-filter")}
+      >
+        <.niveles_row title="Todos" phx-click="set-filter" phx-value-band="all" />
+        <.niveles_row title="Sin nivel" phx-click="set-filter" phx-value-band="none" />
+        <.niveles_row
+          :for={band <- Vocabulary.weight_bands()}
+          title={band.label}
+          hint={band.descriptor}
+          phx-click="set-filter"
+          phx-value-band={band.value}
+        />
       </AdminComponents.sheet>
     </Layouts.app>
     """
@@ -182,7 +301,7 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
   # target level's meaning, never a bare `Corregir`/`Mantener` pair.
   attr :title, :string, required: true
   attr :hint, :string, default: nil
-  attr :rest, :global, include: ~w(phx-click phx-value-game-id)
+  attr :rest, :global, include: ~w(phx-click phx-value-game-id phx-value-band)
 
   defp niveles_row(assigns) do
     ~H"""

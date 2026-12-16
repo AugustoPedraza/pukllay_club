@@ -268,6 +268,25 @@ defmodule PukllayClubWeb.LayoutsTest do
       assert html =~ "phx-hook"
       assert html =~ "CatalogNav"
     end
+
+    # Admin LiveViews call <Layouts.app> without `sticky`, so their header was
+    # the plain in-flow variant: scrolling down carried it off-screen and only
+    # scrolling back to the top brought it back. Admin pages still want the
+    # header pinned, so `admin_chrome` now implies the sticky shell (and its
+    # .CatalogNav scroll state) without touching every admin call site.
+    test "admin-chrome pages render the sticky header shell so it stays pinned while scrolling" do
+      html = render_component(&Layouts.app/1, %{flash: %{}, inner_block: [], admin_chrome: true})
+
+      header_html =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#app-header")
+        |> LazyHTML.to_html()
+
+      assert header_html =~ "pk-header-sticky"
+      assert header_html =~ "phx-hook"
+      assert header_html =~ "CatalogNav"
+    end
   end
 
   # G-01.2-8 gap closure (plan 01.2-15): replaces phx.new's stock
@@ -1161,6 +1180,71 @@ defmodule PukllayClubWeb.LayoutsTest do
       assert toggle_open =~ ~s(tabindex="-1")
       assert close_open =~ ~s(tabindex="0")
     end
+
+    # The open search fades the rest of the header row. Those controls stay
+    # tappable today, so a tap on the faded wordmark leaves the catalog.
+    test "an open search makes the dimmed header controls inert and pointer-transparent" do
+      css =
+        "../../../assets/css/app.css"
+        |> Path.expand(__DIR__)
+        |> File.read!()
+        |> then(&Regex.replace(~r/\/\*.*?\*\//s, &1, ""))
+
+      assert css =~
+               ~r/\.pk-nav-inner\.is-search-open \.pk-nav-links,[\s\S]*?\.pk-cat-trigger\s*\{[^}]*pointer-events:\s*none/,
+             "The faded nav links, crumb, wordmark and category control must set pointer-events: none."
+
+      assert css =~
+               ~r/\.pk-nav-inner\.is-search-open a:has\(\.pk-brand-wordmark\)\s*\{[^}]*pointer-events:\s*none/,
+             "pointer-events on the wordmark span leaves the home link around it tappable."
+
+      html_open = render_component(&render_open_header_search/1, %{search_expanded: true})
+      html_closed = render_component(&render_open_header_search/1, %{search_expanded: false})
+
+      for selector <- [".pk-nav-inner > .shrink-0", ".pk-nav-links", ".pk-nav-crumb"] do
+        assert fragment(html_open, selector) =~ "inert",
+               "#{selector} must be inert while the search is open"
+
+        refute fragment(html_closed, selector) =~ "inert",
+               "#{selector} must accept taps again once the search closes"
+      end
+
+      refute fragment(html_open, ".pk-search-morph-close") =~ "inert"
+      refute fragment(html_open, ".pk-nav-hamburger") =~ "inert"
+      refute fragment(html_open, "#test-search-input") =~ "inert"
+
+      assert fragment(
+               render_component(&Layouts.category_menu/1, %{rows: [], inert: true}),
+               ".pk-cat-trigger"
+             ) =~ "inert"
+
+      refute fragment(render_component(&Layouts.category_menu/1, %{rows: []}), ".pk-cat-trigger") =~
+               "inert"
+    end
+  end
+
+  defp render_open_header_search(assigns) do
+    ~H"""
+    <Layouts.app flash={%{}} search_expanded={@search_expanded}>
+      <:nav_links>
+        <a href="/quienes-somos">Quiénes Somos</a>
+      </:nav_links>
+      <:crumb>
+        <a href="/">Ludoteca</a>
+      </:crumb>
+      <:nav_search>
+        <input type="text" name="q" id="test-search-input" />
+      </:nav_search>
+      content
+    </Layouts.app>
+    """
+  end
+
+  defp fragment(html, selector) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(selector)
+    |> LazyHTML.to_html()
   end
 
   describe "app/1 mobile nav drawer (01.1-09)" do
@@ -1673,7 +1757,7 @@ defmodule PukllayClubWeb.LayoutsTest do
       refute html =~ "pk-admin-tab-bar"
     end
 
-    test "the tab bar's own height is declared once and consumed by the snackbar offset and page clearance via calc()" do
+    test "the tab bar's safe-area-aware height is declared once and consumed by the snackbar and page clearance" do
       chrome_css =
         File.read!(Path.expand("../../../assets/css/admin/chrome.css", __DIR__))
 
@@ -1681,8 +1765,67 @@ defmodule PukllayClubWeb.LayoutsTest do
         File.read!(Path.expand("../../../assets/css/admin/components.css", __DIR__))
 
       assert chrome_css =~ ~r/--pk-tab-bar-h:\s*67px;/
-      assert components_css =~ ~r/bottom:\s*calc\(var\(--pk-tab-bar-h,\s*0px\)/
-      assert chrome_css =~ ~r/\.pk-admin-has-tab-bar\s*\{\s*padding-bottom:\s*calc\(var\(--pk-tab-bar-h\)/
+      assert chrome_css =~ ~r/--pk-tab-bar-inset:\s*env\(safe-area-inset-bottom,\s*0px\);/
+      assert chrome_css =~ ~r/--pk-tab-bar-total-h:\s*calc\(var\(--pk-tab-bar-h\)\s*\+\s*var\(--pk-tab-bar-inset\)\);/
+      assert chrome_css =~ ~r/\.pk-admin-tab-bar\s*\{[^}]*height:\s*var\(--pk-tab-bar-total-h\);/
+      assert chrome_css =~ ~r/\.pk-admin-tab-bar\s*\{[^}]*padding:\s*4px 4px max\(4px, var\(--pk-tab-bar-inset\)\);/
+      assert components_css =~ ~r/bottom:\s*calc\(var\(--pk-tab-bar-total-h\)\s*\+\s*12px\);/
+      assert chrome_css =~ ~r/\.pk-admin-has-tab-bar\s*\{\s*padding-bottom:\s*var\(--pk-tab-bar-total-h\);/
+    end
+
+    # The CSS contract above is inert until a page actually applies the class.
+    # Every admin page renders `bottom_collapse` (which zeroes <main>'s bottom
+    # padding) while the fixed tab bar still owns that band, so the clearance
+    # belongs on the inner content wrapper: a single-class rule there cannot
+    # lose the equal-specificity cascade race against `main.pk-bottom-collapse`
+    # (admin/chrome.css is imported ABOVE app.css's own rules).
+    test "a page with the staff tab bar reserves the bar's height in its content wrapper" do
+      staff = PukllayClub.AccountsFixtures.staff_fixture()
+      scope = PukllayClub.AccountsFixtures.user_scope_fixture(staff)
+
+      html =
+        render_component(&Layouts.app/1, %{
+          flash: %{},
+          current_scope: scope,
+          admin_chrome: true,
+          bottom_collapse: true,
+          inner_block: []
+        })
+
+      assert html =~ ~r/class="mx-auto space-y-4 pk-admin-app pk-admin-has-tab-bar"/
+    end
+
+    test "desktop admin is a side column and the game cover is a poster" do
+      chrome = File.read!(Path.expand("../../../assets/css/admin/chrome.css", __DIR__))
+      editor = File.read!(Path.expand("../../../assets/css/admin/editor.css", __DIR__))
+
+      assert chrome =~ ~r/@media \(min-width: 48rem\)[\s\S]*flex-direction:\s*column/
+      assert chrome =~ "width: 220px"
+      assert editor =~ ~r/@media \(min-width: 48rem\)[\s\S]*grid-template-columns:\s*20rem/
+      assert editor =~ "max-height: 32rem"
+    end
+
+    test "a page that suppresses the tab bar reserves no clearance for it" do
+      staff = PukllayClub.AccountsFixtures.staff_fixture()
+      scope = PukllayClub.AccountsFixtures.user_scope_fixture(staff)
+
+      html =
+        render_component(&Layouts.app/1, %{
+          flash: %{},
+          current_scope: scope,
+          admin_chrome: true,
+          suppress_tab_bar: true,
+          bottom_collapse: true,
+          inner_block: []
+        })
+
+      refute html =~ "pk-admin-has-tab-bar"
+    end
+
+    test "an anonymous visitor reserves no tab-bar clearance" do
+      html = render_component(&Layouts.app/1, %{flash: %{}, inner_block: []})
+
+      refute html =~ "pk-admin-has-tab-bar"
     end
 
     test "a badge of 0 renders no badge element" do

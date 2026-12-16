@@ -41,6 +41,67 @@ export default {
     }
     this.scrollToSelected()
 
+    // The Destacados rail grabs like the public sliders: a mouse or pen
+    // drags the row, a finger keeps the native swipe. A drag must not also
+    // open the cover or the end plus that the pointer landed on.
+    this.rail = this.el.querySelector("#web-destacada-rail")
+    this.drag = null
+    this.suppressClick = false
+
+    this.onPointerDown = (event) => {
+      if (!this.rail || event.pointerType === "touch" || event.button !== 0) return
+      // The end plus is a button. Capturing the pointer here would retarget
+      // its click onto the rail, so the sheet would never open.
+      if (event.target.closest(".pk-admin-web-slot")) return
+      this.drag = {
+        x: event.clientX,
+        scroll: this.rail.scrollLeft,
+        moved: false,
+        id: event.pointerId
+      }
+    }
+
+    this.onDragStart = (event) => {
+      if (this.drag) event.preventDefault()
+    }
+
+    this.onPointerMove = (event) => {
+      if (!this.drag || event.pointerId !== this.drag.id) return
+      const dx = event.clientX - this.drag.x
+      if (!this.drag.moved) {
+        if (Math.abs(dx) <= 4) return
+        this.drag.moved = true
+        this.rail.classList.add("is-grabbing")
+        try {
+          this.rail.setPointerCapture(event.pointerId)
+        } catch (_error) {}
+      }
+      this.rail.scrollLeft = this.drag.scroll - dx
+    }
+
+    this.onPointerUp = (event) => {
+      if (!this.drag || (event.pointerId && event.pointerId !== this.drag.id)) return
+      this.suppressClick = this.drag.moved
+      this.drag = null
+      this.rail.classList.remove("is-grabbing")
+    }
+
+    this.onDragClick = (event) => {
+      if (!this.suppressClick) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.suppressClick = false
+    }
+
+    if (this.rail) {
+      this.rail.addEventListener("dragstart", this.onDragStart)
+      this.rail.addEventListener("pointerdown", this.onPointerDown)
+      this.rail.addEventListener("pointermove", this.onPointerMove)
+      this.rail.addEventListener("pointerup", this.onPointerUp)
+      this.rail.addEventListener("pointercancel", this.onPointerUp)
+      this.rail.addEventListener("click", this.onDragClick, true)
+    }
+
     // ---- D-19n pinned search ----
     this.onScroll = () => {
       if (!this.searchWrap) return
@@ -77,5 +138,14 @@ export default {
 
   destroyed() {
     window.removeEventListener("scroll", this.onScroll)
+
+    if (this.rail) {
+      this.rail.removeEventListener("dragstart", this.onDragStart)
+      this.rail.removeEventListener("pointerdown", this.onPointerDown)
+      this.rail.removeEventListener("pointermove", this.onPointerMove)
+      this.rail.removeEventListener("pointerup", this.onPointerUp)
+      this.rail.removeEventListener("pointercancel", this.onPointerUp)
+      this.rail.removeEventListener("click", this.onDragClick, true)
+    }
   },
 }

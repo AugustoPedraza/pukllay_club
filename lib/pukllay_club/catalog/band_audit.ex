@@ -25,7 +25,8 @@ defmodule PukllayClub.Catalog.BandAudit do
           name: String.t(),
           weight_band: String.t() | nil,
           bgg_weight: float(),
-          band_reviewed_band: String.t() | nil
+          band_reviewed_band: String.t() | nil,
+          thumbnail_url: String.t() | nil
         }
 
   @doc """
@@ -46,7 +47,8 @@ defmodule PukllayClub.Catalog.BandAudit do
       name: g.name,
       weight_band: g.weight_band,
       bgg_weight: g.bgg_weight,
-      band_reviewed_band: g.band_reviewed_band
+      band_reviewed_band: g.band_reviewed_band,
+      thumbnail_url: g.thumbnail_url
     })
     |> Repo.all()
     |> Enum.filter(&mismatch?/1)
@@ -78,6 +80,35 @@ defmodule PukllayClub.Catalog.BandAudit do
       band_reviewed_at: nil
     })
     |> Repo.update()
+  end
+
+  @doc """
+  Sets `game_id`'s level to `band`. The BGG-implied band uses
+  `correct_band/1`. The game's current band uses `keep_band/1`. Any other
+  real band is stored and the implied band is snapshotted, so the game
+  leaves the audit until that implied band changes.
+  """
+  @spec choose_band(integer(), String.t()) :: {:ok, Game.t()} | {:error, Ecto.Changeset.t()}
+  def choose_band(game_id, band) when is_binary(band) do
+    game = Repo.get!(Game, game_id)
+    implied = Vocabulary.implied_weight_band(game.bgg_weight)
+
+    cond do
+      band == implied ->
+        correct_band(game_id)
+
+      band == game.weight_band ->
+        keep_band(game_id)
+
+      true ->
+        game
+        |> Game.band_review_changeset(%{
+          weight_band: band,
+          band_reviewed_band: implied,
+          band_reviewed_at: DateTime.utc_now(:second)
+        })
+        |> Repo.update()
+    end
   end
 
   @doc """

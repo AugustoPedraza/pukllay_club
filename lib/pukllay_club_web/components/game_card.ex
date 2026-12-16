@@ -55,6 +55,7 @@ defmodule PukllayClubWeb.GameCard do
   """
   use PukllayClubWeb, :html
 
+  alias PukllayClub.Catalog.Vocabulary
   alias PukllayClubWeb.GamePreview
   alias PukllayClubWeb.GameText
 
@@ -62,18 +63,35 @@ defmodule PukllayClubWeb.GameCard do
   attr :game, PukllayClub.Catalog.Game, required: true
   attr :class, :any, default: nil
   attr :from, :string, default: nil
+  # The similar-games row asks for the reference treatment: cover, then the
+  # name, the weight band, and the rating stacked under it. Every other
+  # caller leaves this false and keeps the title-only resting card.
+  attr :labeled, :boolean, default: false
+  # Home shelves and the results grid. The name, the weight band, and the
+  # rating sit on the cover. Similar-games leaves this false.
+  attr :store, :boolean, default: false
 
   def game_card(assigns) do
-    assigns = assign(assigns, :cover_alt, GameText.cover_alt(assigns.game))
+    assigns =
+      assigns
+      |> assign(:cover_alt, GameText.cover_alt(assigns.game))
+      |> assign(:band_label, band_label(assigns.game))
+      |> assign(:rating_label, rating_label(assigns.game.bgg_rating))
 
     ~H"""
     <.link
       navigate={detail_path(@game, @from)}
       id={@id}
       data-game-card
-      class={["pk-card block overflow-hidden rounded-box bg-base-200 shadow-sm", @class]}
+      class={[
+        "pk-card block",
+        @labeled && "pk-similar-card",
+        @store && "pk-store-card overflow-hidden rounded-box",
+        !@labeled && !@store && "overflow-hidden rounded-box bg-base-200 shadow-sm",
+        @class
+      ]}
     >
-      <figure class="pk-card-poster overflow-hidden bg-base-300">
+      <figure class={["pk-card-poster overflow-hidden bg-base-300", @labeled && "rounded-box"]}>
         <img
           :if={@game.thumbnail_url}
           src={@game.thumbnail_url}
@@ -97,13 +115,44 @@ defmodule PukllayClubWeb.GameCard do
         >
           <.icon name="hero-puzzle-piece" class="size-12" />
         </div>
+        <div :if={@store} class="pk-store-scrim pk-card-caption">
+          <h3>{@game.name}</h3>
+          <div :if={sale_price(@game) || @band_label || @rating_label} class="pk-store-meta">
+            <p :if={sale_price(@game)} class="pk-store-price">{sale_price(@game)}</p>
+            <p :if={!sale_price(@game) && @band_label} class="pk-store-band">{@band_label}</p>
+            <p :if={@rating_label} class="pk-store-rating">
+              <.icon name="hero-star-solid" class="size-3" />
+              <span>{@rating_label}</span>
+            </p>
+          </div>
+        </div>
       </figure>
-      <div class="pk-card-caption">
+      <div :if={!@store} class="pk-card-caption">
         <h3>{@game.name}</h3>
+        <p :if={@labeled && @band_label} class="pk-similar-meta text-base-content/60">
+          {@band_label}
+        </p>
+        <p :if={@labeled && @rating_label} class="pk-similar-rating text-warning">
+          <.icon name="hero-star-solid" class="size-3" />
+          <span>{@rating_label}</span>
+        </p>
       </div>
       <GamePreview.preview_template game={@game} from={@from} />
     </.link>
     """
+  end
+
+  defp band_label(%{weight_band: band}) do
+    case Vocabulary.weight_band(band) do
+      %{label: label} -> label
+      _ -> nil
+    end
+  end
+
+  defp rating_label(nil), do: nil
+
+  defp rating_label(rating) when is_float(rating) do
+    :erlang.float_to_binary(rating, decimals: 1)
   end
 
   # D-08: three literal clauses, never a dynamic path assembled from raw
@@ -111,7 +160,24 @@ defmodule PukllayClubWeb.GameCard do
   # majority of call sites, including every carousel row) returns the
   # plain route; a real query string appends it as `?from=`, letting
   # Phoenix's verified-routes encoder do the percent-encoding.
-  defp detail_path(game, nil), do: ~p"/juegos/#{game}"
-  defp detail_path(game, ""), do: ~p"/juegos/#{game}"
-  defp detail_path(game, from), do: ~p"/juegos/#{game}?#{[from: from]}"
+  defp detail_path(game, from) do
+    query =
+      []
+      |> maybe_query(:from, from)
+      |> maybe_query(:venta, if(is_integer(game.sale_price), do: 1))
+
+    case query do
+      [] -> ~p"/juegos/#{game}"
+      query -> ~p"/juegos/#{game}?#{query}"
+    end
+  end
+
+  defp maybe_query(query, _key, value) when value in [nil, ""], do: query
+  defp maybe_query(query, key, value), do: query ++ [{key, value}]
+
+  defp sale_price(%{sale_price: price}) when is_integer(price) do
+    PukllayClub.Catalog.Sections.format_price(price)
+  end
+
+  defp sale_price(_game), do: nil
 end

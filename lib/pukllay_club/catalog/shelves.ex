@@ -659,6 +659,24 @@ defmodule PukllayClub.Catalog.Shelves do
   end
 
   @doc """
+  Up to `limit` covers per estante, in left-to-right order. Used by the
+  salon board so each shelf is recognizable without loading every box.
+  """
+  def preview_covers_by_shelf(limit \\ 4) when is_integer(limit) and limit > 0 do
+    Copy
+    |> where([c], not is_nil(c.shelf_id))
+    |> join(:inner, [c], g in assoc(c, :game))
+    |> order_by([c], asc: c.shelf_id, asc: c.position, asc: c.id)
+    |> select([c, g], {c.shelf_id, g.thumbnail_url, g.name})
+    |> Repo.all()
+    |> Enum.group_by(
+      &elem(&1, 0),
+      fn {_shelf_id, thumbnail_url, name} -> %{thumbnail_url: thumbnail_url, name: name} end
+    )
+    |> Map.new(fn {shelf_id, covers} -> {shelf_id, Enum.take(covers, limit)} end)
+  end
+
+  @doc """
   Batch copies-count for several estantes at once (mirrors
   `counts_for_games/1`'s shape, plan 01.8.2-18) — avoids an N+1
   per-row query on Administrar estantes' `N juegos` meta. Returns a

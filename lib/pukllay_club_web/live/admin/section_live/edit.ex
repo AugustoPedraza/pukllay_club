@@ -56,6 +56,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
          |> assign(:revealed_member_id, nil)
          |> assign(:reorder_snapshot, nil)
          |> assign(:undo_snapshot, nil)
+         |> assign(:price_game, nil)
+         |> assign(:price_input, "")
+         |> assign(:price_error, nil)
          |> reload_members()}
 
       _not_an_integer ->
@@ -103,6 +106,62 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
   end
 
   @impl true
+  def handle_event("open-price", %{"game-id" => id}, socket) do
+    case parse_id(id) do
+      nil ->
+        {:noreply, socket}
+
+      int_id ->
+        case find_price_game(socket, int_id) do
+          nil ->
+            {:noreply, socket}
+
+          game ->
+            {:noreply,
+             socket
+             |> assign(:price_game, game)
+             |> assign(:price_input, price_input(socket, int_id))
+             |> assign(:price_error, nil)}
+        end
+    end
+  end
+
+  def handle_event("close-price", _params, socket) do
+    {:noreply, assign(socket, :price_game, nil)}
+  end
+
+  def handle_event("save-price", %{"game-id" => id, "price" => raw}, socket) do
+    with int_id when not is_nil(int_id) <- parse_id(id),
+         {:ok, price} <- parse_price(raw) do
+      result =
+        if Enum.any?(socket.assigns.members, &(&1.game_id == int_id)) do
+          Sections.update_price(socket.assigns.section, int_id, price)
+        else
+          Sections.add_game(socket.assigns.section, int_id, price)
+        end
+
+      case result do
+        {:ok, _section} ->
+          {:noreply,
+           socket
+           |> assign(:price_game, nil)
+           |> assign(:price_error, nil)
+           |> assign(:q, "")
+           |> assign(:search_results, [])
+           |> reload_members()}
+
+        {:error, :invalid_price} ->
+          {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
+
+        {:error, reason} ->
+          {:noreply, assign(socket, :price_error, add_error_message(reason) || "No se pudo guardar el precio.")}
+      end
+    else
+      _invalid ->
+        {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
+    end
+  end
+
   def handle_event("add-game", %{"game-id" => id}, socket) do
     case Integer.parse(id) do
       {int_id, ""} ->
@@ -294,7 +353,32 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
   defp add_error_message(:featured_full), do: "La sección destacada ya tiene 20 juegos. Quitá uno para agregar otro."
 
   defp add_error_message(:already_member), do: "Ese juego ya está en la sección."
+  defp add_error_message(:price_required), do: "Este juego necesita un precio."
   defp add_error_message(_other), do: nil
+
+  defp find_price_game(socket, id) do
+    Enum.find(socket.assigns.search_results, &(&1.id == id)) ||
+      case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+        %{game: game} -> game
+        nil -> nil
+      end
+  end
+
+  defp price_input(socket, id) do
+    case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+      %{price: price} when is_integer(price) -> Integer.to_string(price)
+      _none -> ""
+    end
+  end
+
+  defp parse_price(raw) when is_binary(raw) do
+    case Integer.parse(String.replace(raw, ~r/[^\d]/, "")) do
+      {price, ""} when price > 0 -> {:ok, price}
+      _invalid -> {:error, :invalid_price}
+    end
+  end
+
+  defp parse_price(_other), do: {:error, :invalid_price}
 
   @impl true
   def render(assigns) do
@@ -401,8 +485,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
             <AdminComponents.list_row
               :for={game <- @search_results}
               id={"section-search-result-#{game.id}"}
+              cover={game.thumbnail_url}
+              cover_frame
               name={game.name}
-              phx-click="add-game"
+              phx-click={if(@section.outlet, do: "open-price", else: "add-game")}
               phx-value-game-id={game.id}
             />
           </div>
@@ -412,9 +498,21 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
               <AdminComponents.list_row
                 id={"section-member-#{member.game_id}"}
                 class="pk-admin-web-otras-row__row"
+                cover={member.game.thumbnail_url}
+                cover_frame
                 name={member.game.name}
+                meta={if(@section.outlet && member.price, do: Sections.format_price(member.price))}
               >
                 <:trailing>
+                  <AdminComponents.action
+                    :if={@section.outlet}
+                    anatomy="a2"
+                    role="terciaria"
+                    phx-click="open-price"
+                    phx-value-game-id={member.game_id}
+                  >
+                    Precio
+                  </AdminComponents.action>
                   <AdminComponents.action
                     anatomy="a2"
                     role="terciaria"
@@ -439,11 +537,46 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
               up_label={"Subir #{member.game.name}"}
               down_label={"Bajar #{member.game.name}"}
             >
-              {member.game.name}
+              <img
+                :if={member.game.thumbnail_url}
+                src={member.game.thumbnail_url}
+                alt=""
+                class="pk-admin-row__cover"
+              />
+              <span :if={!member.game.thumbnail_url} class="pk-admin-row__cover" aria-hidden="true">
+              </span>
+              <span>{member.game.name}</span>
             </AdminComponents.reorder_row>
           </div>
         </div>
       </div>
+
+      <AdminComponents.sheet
+        :if={@price_game}
+        id="outlet-price-sheet"
+        class="pk-admin-niveles-sheet"
+        title="Precio de venta"
+        subtitle={@price_game.name}
+        open
+        on_close={JS.push("close-price")}
+      >
+        <form id="outlet-price-form" phx-submit="save-price" class="pk-admin-stacked-form">
+          <input type="hidden" name="game-id" value={@price_game.id} />
+          <AdminComponents.field
+            type="text"
+            id="outlet-price-input"
+            name="price"
+            value={@price_input}
+            label="Precio"
+            placeholder="15000"
+            data-pk-sheet-autofocus
+          />
+          <p :if={@price_error} class="pk-admin-web-add-error">{@price_error}</p>
+          <AdminComponents.action anatomy="a1" role="principal" type="submit">
+            Guardar precio
+          </AdminComponents.action>
+        </form>
+      </AdminComponents.sheet>
 
       <AdminComponents.snackbar
         :if={@removed}

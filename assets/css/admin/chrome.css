@@ -103,15 +103,20 @@
    on which page it happens to sit under.
    ============================================================ */
 
-/* Declared ONCE — this bar's own `min-height`, `AdminComponents.snackbar`'s
-   bottom offset (components.css:623, already written against this exact
-   property with a 0px fallback) and `.pk-admin-has-tab-bar` below all
-   `calc()` off this SAME custom property, mirroring `--pk-save-bar-h`'s
-   single-source pattern (D-28, components.css:665-667) — never two
-   independently drifting pixel figures. BENCHMARK's measured 67px, taken
-   verbatim. */
+/* Declared ONCE — the bar's own height, `.pk-admin-has-tab-bar`'s body
+   clearance and `AdminComponents.snackbar`'s bottom offset all read this
+   SAME token, mirroring `--pk-save-bar-h`'s single-source pattern (D-28,
+   components.css:665-667) — never two independently drifting figures.
+   BENCHMARK's measured 67px is the BASE, taken verbatim.
+
+   A notched phone adds `env(safe-area-inset-bottom)` below the bar; that
+   band is REAL bar height and must be reserved too, or the last row and
+   the snackbar sit underneath it. `--pk-tab-bar-total-h` is the one
+   effective height every consumer uses. */
 :root {
   --pk-tab-bar-h: 67px;
+  --pk-tab-bar-inset: env(safe-area-inset-bottom, 0px);
+  --pk-tab-bar-total-h: calc(var(--pk-tab-bar-h) + var(--pk-tab-bar-inset));
 }
 
 .pk-admin-tab-bar {
@@ -122,7 +127,8 @@
   z-index: 70;
   display: flex;
   min-height: var(--pk-tab-bar-h);
-  padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+  height: var(--pk-tab-bar-total-h);
+  padding: 4px 4px max(4px, var(--pk-tab-bar-inset));
   box-sizing: border-box;
   background: var(--color-base-100);
   border-top: 1px solid var(--stroke);
@@ -215,13 +221,14 @@
   text-align: center;
 }
 
-/* Body clearance: the ONLY consumer of --pk-tab-bar-h outside the bar
-   itself and the snackbar (which already reads it via its own 0px
-   fallback). Applied by whichever page needs its last block cleared of
-   the fixed bar — mirrors `.pk-admin-has-save-bar`'s identical role for
-   `--pk-save-bar-h` (components.css:724-726). */
+/* Body clearance: the ONLY consumer of --pk-tab-bar-total-h outside the
+   bar itself and the snackbar. Applied by whichever page needs its last
+   block cleared of the fixed bar — mirrors `.pk-admin-has-save-bar`'s
+   identical role for `--pk-save-bar-h` (components.css:724-726). Using the
+   TOTAL height (base + safe area) is the point: on a notched phone the
+   bottom inset is painted bar, not free space. */
 .pk-admin-has-tab-bar {
-  padding-bottom: calc(var(--pk-tab-bar-h) + 0px);
+  padding-bottom: var(--pk-tab-bar-total-h);
 }
 
 /* Retires `.pk-nav-admin` (the header gear link to /admin, app.css:3042)
@@ -239,4 +246,69 @@
    have to rewrite. */
 .pk-nav-inner .pk-nav-admin {
   display: none;
+}
+
+/* Desktop admin. The phone bar stays the base rule above. From 48rem the
+   same five destinations become a side column, and the page content sits
+   in a reading width instead of stretching across the monitor. Public
+   pages keep the bottom bar: this only matches the admin tab bar. */
+@media (min-width: 48rem) {
+  .pk-admin-tab-bar.pk-admin-tab-bar--app {
+    top: var(--pk-header-h, 4.5rem);
+    right: auto;
+    bottom: 0;
+    width: 220px;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 12px;
+    border-top: 0;
+    border-right: 1px solid var(--stroke);
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 0 10px;
+    border-radius: 12px;
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab.is-active {
+    background: var(--color-accent);
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab.is-active .pk-admin-tab-icon {
+    background: none;
+  }
+
+  body:has(.pk-admin-tab-bar--app) main {
+    padding-left: 244px;
+  }
+
+  .pk-admin-app {
+    max-width: 72rem;
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-admin-app.pk-admin-has-tab-bar {
+    padding-bottom: 24px;
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-admin-snackbar {
+    bottom: 16px;
+    left: calc(220px + 16px);
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-estantes-add {
+    bottom: 16px;
+  }
 }

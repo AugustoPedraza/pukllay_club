@@ -121,6 +121,7 @@ defmodule PukllayClub.Catalog do
     |> offset(^(Map.get(opts, :offset) || 0))
     |> Repo.all()
     |> put_section_names()
+    |> maybe_attach_outlet_prices(opts)
   end
 
   @doc """
@@ -963,7 +964,8 @@ defmodule PukllayClub.Catalog do
     |> join(:inner, [sg], s in Section, on: s.id == sg.section_id)
     |> where(
       [sg, s],
-      sg.game_id in ^ids and s.kind == :manual and s.hidden == false and s.featured == false
+      sg.game_id in ^ids and s.kind == :manual and s.hidden == false and s.featured == false and
+        s.outlet == false
     )
     |> order_by([sg, s], asc: s.position)
     |> select([sg, s], {sg.game_id, s.name})
@@ -1056,7 +1058,12 @@ defmodule PukllayClub.Catalog do
         |> limit(^(effective + 1))
         |> Repo.all()
 
-      games = rows |> Enum.take(effective) |> put_section_names()
+      games =
+        rows
+        |> Enum.take(effective)
+        |> put_section_names()
+        |> put_outlet_prices(section)
+
       exhausted? = length(rows) <= effective or offset + effective >= ceiling
 
       {games, exhausted?}
@@ -1068,6 +1075,38 @@ defmodule PukllayClub.Catalog do
   defp ceiling_for(%Section{featured: true}), do: @featured_max
   defp ceiling_for(%Section{featured: false}), do: @carousel_infinite_scroll_max
 
+  # Price is attached only for the Outlet section itself. A game that also
+  # sits in another row keeps `sale_price` nil there.
+  defp put_outlet_prices(games, %Section{outlet: true, id: id}), do: attach_outlet_prices(games, id)
+  defp put_outlet_prices(games, _section), do: games
+
+  defp maybe_attach_outlet_prices(games, opts) do
+    case Map.get(opts, :sections) do
+      [id] when is_integer(id) ->
+        if Repo.exists?(from s in Section, where: s.id == ^id and s.outlet == true) do
+          attach_outlet_prices(games, id)
+        else
+          games
+        end
+
+      _other ->
+        games
+    end
+  end
+
+  defp attach_outlet_prices([], _section_id), do: []
+
+  defp attach_outlet_prices(games, section_id) do
+    prices =
+      SectionGame
+      |> where([sg], sg.section_id == ^section_id and sg.game_id in ^Enum.map(games, & &1.id))
+      |> select([sg], {sg.game_id, sg.price})
+      |> Repo.all()
+      |> Map.new()
+
+    Enum.map(games, fn game -> %{game | sale_price: Map.get(prices, game.id)} end)
+  end
+
   # Dispatches on the section's own `kind`/`sort` (loaded from the
   # database, never client input). `manual` joins `section_games`;
   # `weight_band` filters on the game's own `weight_band` column;
@@ -1078,6 +1117,19 @@ defmodule PukllayClub.Catalog do
   # and page 2 and silently duplicate one card while skipping another
   # (the same reasoning the retired `tags_query/1`/`weight_band_query/1`
   # carried).
+  # A sale row only publishes members that already have a price. The admin
+  # list still shows a member waiting for one.
+  defp section_query(%Section{kind: :manual, outlet: true, id: id, sort: sort}) do
+    manual_order_by(
+      from(g in Game,
+        join: sg in SectionGame,
+        on: sg.game_id == g.id and sg.section_id == ^id,
+        where: g.status == :published and not is_nil(sg.price)
+      ),
+      sort
+    )
+  end
+
   defp section_query(%Section{kind: :manual, id: id, sort: sort}) do
     manual_order_by(
       from(g in Game,

@@ -142,7 +142,9 @@ defmodule PukllayClubWeb.Layouts do
       "when true, wraps the header in a position: sticky shell that tints flat-translucent past " <>
         "a 40px scroll threshold (the .CatalogNav hook), and enables the nav_links/nav_search/" <>
         "subnav slots. false renders no hook attribute at all — the non-sticky path is byte-" <>
-        "compatible with pages that don't opt in."
+        "compatible with pages that don't opt in. `admin_chrome` pages also get the sticky " <>
+        "shell implicitly: every admin LiveView omits this attr, and their in-flow header used " <>
+        "to scroll away entirely (only returning at scrollTop 0)."
 
   attr :admin_chrome, :boolean,
     default: false,
@@ -256,7 +258,12 @@ defmodule PukllayClubWeb.Layouts do
     is never rewritten, so the browser receives the bare, unqualified
     ".CatalogNav" and fails with "unknown hook found for ..." at runtime.
     --%>
-    <div :if={@sticky} id="app-header" class="pk-header pk-header-sticky" phx-hook=".CatalogNav">
+    <div
+      :if={@sticky or @admin_chrome}
+      id="app-header"
+      class="pk-header pk-header-sticky"
+      phx-hook=".CatalogNav"
+    >
       <script :type={Phoenix.LiveView.ColocatedHook} name=".CatalogNav">
         export default {
           mounted() {
@@ -480,7 +487,7 @@ defmodule PukllayClubWeb.Layouts do
         current_scope={@current_scope}
       />
     </div>
-    <div :if={!@sticky} id="app-header" class="pk-header">
+    <div :if={!(@sticky or @admin_chrome)} id="app-header" class="pk-header">
       <.header_inner
         nav_links={@nav_links}
         nav_search={@nav_search}
@@ -636,7 +643,11 @@ defmodule PukllayClubWeb.Layouts do
       ),
       !@fullbleed && "px-4 sm:px-6 lg:px-8"
     ]}>
-      <div class="mx-auto space-y-4">
+      <div class={[
+        "mx-auto space-y-4",
+        @admin_chrome && "pk-admin-app",
+        staff_session?(@current_scope) && !@suppress_tab_bar && "pk-admin-has-tab-bar"
+      ]}>
         {render_slot(@inner_block)}
       </div>
     </main>
@@ -663,6 +674,7 @@ defmodule PukllayClubWeb.Layouts do
       current_scope={@current_scope}
       active_tab={@active_tab}
       badges={@badges}
+      app={@admin_chrome}
     />
 
     <%!-- D-19c (plan 01.8.2-08 Task 2): the admin has exactly ONE feedback
@@ -747,13 +759,18 @@ defmodule PukllayClubWeb.Layouts do
         wordmark onto extra lines and the row inherits that height (debug
         header-height-wordmark-wrap). The lockup is a fixed-size composition;
         the search pill is the row's designated give. --%>
-        <div class="shrink-0">
+        <div class="shrink-0" inert={@search_expanded}>
           <.brand_logo />
         </div>
-        <nav :if={@crumb != []} class="pk-nav-crumb" aria-label="Ruta de navegación">
+        <nav
+          :if={@crumb != []}
+          class="pk-nav-crumb"
+          aria-label="Ruta de navegación"
+          inert={@search_expanded}
+        >
           {render_slot(@crumb)}
         </nav>
-        <div :if={@nav_links != []} class="pk-nav-links">
+        <div :if={@nav_links != []} class="pk-nav-links" inert={@search_expanded}>
           {render_slot(@nav_links)}
         </div>
         {render_slot(@nav_menu)}
@@ -836,6 +853,10 @@ defmodule PukllayClubWeb.Layouts do
   """
   attr :rows, :list, required: true, doc: "one map per populated shelf: %{key:, title:, subtitle:}"
 
+  attr :inert, :boolean,
+    default: false,
+    doc: "true while the header search is open, so this trigger is not a second tap target behind the field"
+
   def category_menu(assigns) do
     ~H"""
     <button
@@ -844,6 +865,7 @@ defmodule PukllayClubWeb.Layouts do
       aria-expanded="false"
       aria-controls="pk-cat-menu"
       aria-label="Explorar categorías"
+      inert={@inert}
     >
       <.icon name="hero-squares-2x2" class="size-5" />
       <span class="pk-cat-trigger-label">Explorar categorías</span>
@@ -950,10 +972,15 @@ defmodule PukllayClubWeb.Layouts do
   attr :current_scope, :map, default: nil
   attr :active_tab, :atom, default: nil
   attr :badges, :map, default: %{}
+  attr :app, :boolean, default: false
 
   def tab_bar(assigns) do
     ~H"""
-    <nav :if={staff_session?(@current_scope)} class="pk-admin-tab-bar" aria-label="Secciones de Admin">
+    <nav
+      :if={staff_session?(@current_scope)}
+      class={["pk-admin-tab-bar", @app && "pk-admin-tab-bar--app"]}
+      aria-label="Secciones de Admin"
+    >
       <.tab_bar_link to={~p"/admin"} active={@active_tab == :admin} icon="hero-home" label="Admin" />
       <.tab_bar_link
         to={~p"/admin/juegos"}

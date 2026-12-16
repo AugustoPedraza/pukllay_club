@@ -50,14 +50,20 @@
 /* D-07/D-08 (plan 01.8.3-01): the page's one pinned row — a 48px search
    field with `+` at its right end. Ported from
    `estantes.css:115-128`'s shipped sticky-search-wrap mechanism (same
-   hide-on-scroll-down/return-on-scroll-up transform, owned client-side by
-   `assets/js/hooks/admin_list.js`, itself ported from `admin_rail.js`).
+   hide-on-scroll-down transform, owned client-side by
+   `assets/js/hooks/admin_list.js`. Scrolling back up does not bring the
+   row back — that slide covered the sticky section caption. The row
+   returns only near the top of the page, or while its field is focused.
    The wrap carries no horizontal padding of its own — the background is
    full-bleed, the ink is inset by `.pk-admin-juegos-search-row`'s own
    padding (D-16). */
 .pk-admin-juegos-search-wrap {
   position: sticky;
-  top: 0;
+  /* The admin header is sticky too (layouts.ex `admin_chrome`, z-index 50),
+     so viewport-top would pin this row UNDER that header. `--pk-header-h`
+     is published on :root by .CatalogNav's ResizeObserver — one source of
+     truth for the header's real height at every breakpoint. */
+  top: var(--pk-header-h, 0px);
   z-index: 15;
   background: var(--color-base-100);
   transition: transform var(--duration-fast) var(--ease-standard);
@@ -210,35 +216,29 @@
 
 /* Zero-height scroll marker this section's own pinned state is measured
    from — `assets/js/hooks/admin_list.js`'s IntersectionObserver watches
-   this element (not the sticky header itself, whose own rect never
-   leaves `top: var(--pk-juegos-pinned-h)` once stuck) to know when the
-   header ahead of it has become pinned. */
+   this element (not the caption itself, whose own rect never leaves its
+   sticky `top` once stuck) to know when the heading ahead of it has
+   become pinned. */
 .pk-admin-juegos-sentinel {
   height: 0;
 }
 
-/* Pins under the pinned search row once the title row has scrolled behind
-   it (D-19n) — `top: var(--pk-juegos-pinned-h)` reserves exactly that
-   row's own rendered height, never the deleted page bar's reserved band
-   (D-09/D-15).
+/* Pins under BOTH sticky layers once the title row has scrolled behind
+   them (D-19n, extended 2026-12-14): the admin header (`.pk-header-sticky`,
+   z 50, height `--pk-header-h`) and, directly beneath it, the pinned
+   search row (z 15, effective height `--pk-juegos-pinned-h` — 0 while that
+   row is hidden on scroll-down). Reserving only the row, as this rule did
+   before the header became sticky, strands the caption BEHIND the header;
+   adding the header's published height keeps "Borradores" and "Juegos del
+   club" visible and stacked in that order at every scroll state.
 
-   Plan 01.8.3-08 [Rule 1 - Bug, G-01.8.3-2c]: this comment used to claim
-   the wrapper was "full-bleed for free" because "this wrapper and every
-   ancestor up to the 16px-inset content keel carry no horizontal padding
-   of their own" — that premise was FALSE. `<main>` IS such an ancestor
-   and DOES carry horizontal padding (`layouts.ex:637`'s `px-4`), so a band
-   meant to reach the viewport edge landed on an unintended third axis
-   instead (16px, when every row and the caption ink sit at 32px). The
-   band no longer reaches the viewport edge at all: it aligns to the same
-   `--pk-admin-keel-inset` its own header's ink uses (below), so the two
-   can no longer drift onto two axes. The fill itself still lives on the
-   header's own `::before` band below (D-15, 071 d29-31) — never a
-   `background` directly on this wrapper or on the header's own padded
-   box; painting the box is what produced the empty tint above the ink a
-   prior fix (01.8.3-06) removed. */
+   The full-viewport fill itself still lives on the header's own `::before`
+   band below (D-15, 071 d29-31) — never a `background` directly on this
+   wrapper or on the header's own padded box; painting the box is what
+   produced the empty tint above the ink a prior fix (01.8.3-06) removed. */
 .pk-admin-juegos-section-heading-wrap {
   position: sticky;
-  top: var(--pk-juegos-pinned-h);
+  top: calc(var(--pk-header-h, 0px) + var(--pk-juegos-pinned-h));
   z-index: 10;
 }
 
@@ -318,21 +318,20 @@
    ink drifted off-centre for every `--pt` other than the one value that
    happened to cancel the arithmetic by coincidence.)
 
-   Plan 01.8.3-08 [Rule 1 - Bug, G-01.8.3-2c]: `left`/`right` used to read
-   `0` here, on the premise that this band was "full-bleed for free"
-   because every ancestor up to the content keel carried no horizontal
-   padding of its own — false, since `<main>` (`layouts.ex:637`) DOES, and
-   the band's `0` only picked up THAT 16px while the header's own ink
-   (above) picked up an additional, separate 16px of its own padding. The
-   band is not full-bleed to the viewport edge; it aligns to the same
-   `--pk-admin-keel-inset` the header's own ink uses, so both now read one
-   declaration and cannot drift onto two axes again. */
+   Full-viewport band (2026-12-14): when this band paints on scroll it must
+   reach both viewport edges — no white strips at either side. `left`/`right`
+   of `calc(50% - 50vw)` resolve to the viewport edges from a box centred in
+   the page, regardless of `<main>`'s responsive horizontal padding
+   (`px-4 sm:px-6 lg:px-8`). A plain `0` would stop at `<main>`'s padding,
+   and negating the fixed 16px `--pk-admin-keel-inset` would only reach the
+   edge at the mobile breakpoint. The caption ink itself stays on the keel
+   via the header's own padding; only the painted band is full-bleed. */
 .pk-admin-juegos-section-header::before {
   content: "";
   position: absolute;
   z-index: -1;
-  left: var(--pk-admin-keel-inset);
-  right: var(--pk-admin-keel-inset);
+  left: calc(50% - 50vw);
+  right: calc(50% - 50vw);
   top: calc(var(--pt) - var(--band) - var(--cap));
   bottom: calc(var(--cap) - var(--band));
   background: transparent;

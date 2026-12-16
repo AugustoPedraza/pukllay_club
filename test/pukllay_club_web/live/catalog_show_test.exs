@@ -12,6 +12,25 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
   alias PukllayClubWeb.CatalogLive.Show
   alias PukllayClubWeb.GameChips
 
+  describe "outlet sale detail" do
+    test "the sale link shows the price and a buy CTA; the regular link does not", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(PukllayClub.Catalog.Section, outlet: true)
+      game = game_fixture(%{name: "Azul en venta"})
+      {:ok, _} = PukllayClub.Catalog.Sections.add_game(outlet, game.id, 15_000)
+
+      {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
+      assert sale =~ ~s(<h1 id="detail-title-block")
+      assert sale =~ ~s(<p class="pk-sale-price">$15.000</p>)
+      assert sale =~ "Reservar"
+      refute sale =~ "Reservar · "
+      refute sale =~ "Reservar para el sábado"
+
+      {:ok, _lv, regular} = live(conn, ~p"/juegos/#{game}")
+      refute regular =~ "$15.000"
+      assert regular =~ "Reservar para el sábado"
+    end
+  end
+
   describe "GET /juegos/:id" do
     test "returns 200 for an unauthenticated visitor and renders the full title (CATALOG-08)", %{
       conn: conn
@@ -851,20 +870,24 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       refute html =~ "id=\"game-description\""
     end
 
-    test "the description declares justify and text-justify: inter-word, unconditional at every width" do
+    test "the description keeps one left measure whether the text is open or closed" do
       block =
         case Regex.run(~r/(?m)^\.pk-desc\s*\{([^}]*)\}/s, css_source()) do
           [_, body] -> body
           nil -> flunk("No top-level `.pk-desc { ... }` rule found in assets/css/app.css")
         end
 
-      assert block =~ ~r/text-align:\s*justify;/,
-             "`.pk-desc` must declare `text-align: justify` unconditionally (UAT item 6 — " <>
-               "the alignment must hold at every viewport width, not just desktop)."
+      assert block =~ ~r/text-align:\s*left;/,
+             "`.pk-desc` must stay left-aligned. Justify stretches the clamped third line " <>
+               "and then the open paragraph reflows to a different measure."
 
-      assert block =~ ~r/text-justify:\s*inter-word;/,
-             "`.pk-desc` must declare `text-justify: inter-word` — word-based justification is " <>
-               "the right setting for Spanish prose regardless of the clip mechanism."
+      refute block =~ ~r/text-align:\s*justify;/,
+             "`.pk-desc` must not justify. The clamped box treats its last visible line as a " <>
+               "full line and pads the words apart, so opening the text changes the size."
+
+      assert block =~ ~r/padding-right:\s*2\.75rem;/,
+             "`.pk-desc` must keep the toggle's right inset in both states. It used to live " <>
+               "only on `.is-clamped`, so opening the text made every line 2.75rem wider."
     end
 
     test "the collapsed description clips via a native three-line clamp with a native ellipsis" do
@@ -1809,6 +1832,46 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       refute html =~ ~r/\son[a-z]+=/
     end
 
+    test "the reserve bar stays through the end of the page, and the up button shows once the poster starts leaving" do
+      hook =
+        "lib/pukllay_club_web/live/catalog_live/show.ex"
+        |> File.read!()
+        |> String.split(~s(name=".DetailChrome">), parts: 2)
+        |> Enum.at(1)
+        |> String.split("</script>", parts: 2)
+        |> hd()
+        |> String.replace(~r{//[^\n]*}, "")
+        |> String.replace(~r/\s+/, " ")
+
+      refute hook =~ ~s|classList.add("is-hidden")|,
+             "a scroll gesture must not hide the reserve bar"
+
+      refute hook =~ "is-parked",
+             "the reserve bar must stay on screen at the end of the page, and the up button must not leave with the footer"
+
+      refute hook =~ "is-scroll-ready",
+             "the up button must not appear apart from the title bar"
+
+      assert hook =~
+               ~s[toggle( "is-visible", !!posterLeaving || !!scrolledPastTitle )],
+             "the whole title bar, name included, shows once the cover starts leaving"
+    end
+
+    test "the reserve bar reserves only its own height under the page" do
+      css =
+        "assets/css/app.css"
+        |> File.read!()
+        |> String.replace(~r|/\*.*?\*/|s, "")
+
+      [_, block] = Regex.run(~r/body\.pk-has-cta-bar\s*\{([^}]*)\}/, css)
+
+      refute block =~ "9.25rem",
+             "148px was the old two-row bar; the live bar is one row and the extra space shows under the footer"
+
+      assert block =~ "padding-bottom: calc(0.75rem * 2 + 2.75rem + 1px)",
+             "clearance is the bar's own padding, the 44px button, and its 1px top border"
+    end
+
     # G-01.2-21 task 2: the lightbox is now always rendered (state lives in
     # the is-open class + aria-hidden, not in whether the element exists —
     # see app.css's own comment on why display can no longer gate this), so
@@ -2169,11 +2232,9 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
     # CSS class toggles) and have no LiveView render-test equivalent — they
     # are routed to 01.1-VALIDATION.md's Manual-Only table rather than faked
     # here:
-    #   - the CTA bar's debounced hide-while-scrolling and its ~200ms return
-    #   - the CTA bar and title-echo bar both parking at the real footer,
-    #     with the reserved body padding collapsing in the same transition
-    #   - the title-echo bar's fade-in once the real <h1> has scrolled past
-    #     the header
+    #   - the reserve bar staying on screen through the footer
+    #   - the up button showing once the cover starts leaving, and the
+    #     title echo fading in once the real <h1> has scrolled past the header
   end
 
   describe "buy-box redesign — panel, poster aspect, CTA prominence, cover fallback (D-07)" do

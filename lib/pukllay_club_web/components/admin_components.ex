@@ -391,6 +391,7 @@ defmodule PukllayClubWeb.AdminComponents do
   otherwise a `<div>` (the caller wires its own `phx-click` via `rest`).
   """
   attr :cover, :string, default: nil
+  attr :cover_frame, :boolean, default: false
   attr :name, :string, required: true
   attr :meta, :string, default: nil
   attr :opens_page, :boolean, default: false
@@ -405,6 +406,7 @@ defmodule PukllayClubWeb.AdminComponents do
       ~H"""
       <.link class={["pk-admin-row", @class]} data-pk-pressable="true" {@rest}>
         <img :if={@cover} src={@cover} alt="" class="pk-admin-row__cover" />
+        <span :if={!@cover && @cover_frame} class="pk-admin-row__cover" aria-hidden="true"></span>
         <span class="pk-admin-row__body">
           <span class="pk-admin-row__name">{@name}</span>
           <span :if={@meta} class="pk-admin-row__meta">{@meta}</span>
@@ -417,6 +419,7 @@ defmodule PukllayClubWeb.AdminComponents do
       ~H"""
       <div class={["pk-admin-row", @class]} data-pk-pressable="true" tabindex="0" {@rest}>
         <img :if={@cover} src={@cover} alt="" class="pk-admin-row__cover" />
+        <span :if={!@cover && @cover_frame} class="pk-admin-row__cover" aria-hidden="true"></span>
         <span class="pk-admin-row__body">
           <span class="pk-admin-row__name">{@name}</span>
           <span :if={@meta} class="pk-admin-row__meta">{@meta}</span>
