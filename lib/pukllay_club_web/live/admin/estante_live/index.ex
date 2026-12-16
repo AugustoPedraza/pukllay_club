@@ -405,6 +405,16 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   end
 
   @impl true
+  def handle_event("open-new-shelf", _params, socket) do
+    next_name = "Estante #{length(socket.assigns.shelves) + 1}"
+
+    {:noreply,
+     socket
+     |> assign(:confirm_delete, nil)
+     |> assign(:name_sheet, %{mode: :new, shelf: nil, name: next_name, error: nil})}
+  end
+
+  @impl true
   def handle_event("open-edit-shelf", %{"shelf-id" => raw_id}, socket) do
     case find_board_shelf(socket, raw_id) do
       nil ->
@@ -430,7 +440,10 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
 
   @impl true
   def handle_event("save-name", %{"name" => name}, socket) do
-    {:noreply, rename_board_shelf(socket, socket.assigns.name_sheet.shelf, name)}
+    case socket.assigns.name_sheet do
+      %{mode: :new} -> {:noreply, create_board_shelf(socket, name)}
+      %{mode: :edit, shelf: shelf} -> {:noreply, rename_board_shelf(socket, shelf, name)}
+    end
   end
 
   @impl true
@@ -811,6 +824,20 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     |> assign(:confirm_delete, %{shelf: shelf, count: count})
   end
 
+  defp create_board_shelf(socket, name) do
+    case Shelves.create_shelf(%{name: name}) do
+      {:ok, _shelf} ->
+        socket
+        |> assign(:name_sheet, nil)
+        |> assign(:info_snackbar, %{message: "Estante creado"})
+        |> load_board()
+
+      {:error, changeset} ->
+        error = changeset.errors |> translate_errors(:name) |> List.first()
+        update(socket, :name_sheet, fn sheet -> %{sheet | name: name, error: error} end)
+    end
+  end
+
   defp rename_board_shelf(socket, shelf, name) do
     case Shelves.rename_shelf(shelf, name) do
       {:ok, _shelf} ->
@@ -824,6 +851,18 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
         error = changeset.errors |> translate_errors(:name) |> List.first()
         update(socket, :name_sheet, fn sheet -> %{sheet | name: name, error: error} end)
     end
+  end
+
+  defp name_sheet_title(%{mode: :new}), do: "Nuevo estante"
+  defp name_sheet_title(%{mode: :edit}), do: "Editar estante"
+
+  defp name_sheet_commit(%{mode: :new}), do: "Crear estante"
+  defp name_sheet_commit(%{mode: :edit}), do: "Guardar"
+
+  defp name_sheet_subtitle(%{mode: :new}, shelves, _counts), do: "#{length(shelves)} estantes"
+
+  defp name_sheet_subtitle(%{mode: :edit, shelf: shelf}, _shelves, counts) do
+    "#{Map.get(counts, shelf.id, 0)} juegos"
   end
 
   defp move_board_shelf(socket, raw_id, direction) do
@@ -963,7 +1002,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
               anatomy="a3"
               role="terciaria"
               aria-label="Agregar un estante"
-              navigate="/admin/estantes/administrar"
+              phx-click="open-new-shelf"
             >
               <.icon name="hero-plus" class="size-5" />
             </AdminComponents.action>
@@ -1038,7 +1077,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
             phx-hook="AdminReorder"
           >
             <p :if={@shelves == []} class="pk-admin-empty-note">
-              Todavía no hay estantes. Creálos desde Administrar estantes.
+              Todavía no hay estantes. Tocá + para crear uno.
             </p>
 
             <.link
@@ -1356,8 +1395,8 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       <AdminComponents.sheet
         :if={@name_sheet}
         id="shelf-name-sheet"
-        title="Editar estante"
-        subtitle={"#{Map.get(@shelf_counts, @name_sheet.shelf.id, 0)} juegos"}
+        title={name_sheet_title(@name_sheet)}
+        subtitle={name_sheet_subtitle(@name_sheet, @shelves, @shelf_counts)}
         open
         on_close={JS.push("close-name-sheet")}
       >
@@ -1380,7 +1419,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           />
           <p class="pk-admin-empty-note">Un nombre que se reconozca en el salón.</p>
           <AdminComponents.action anatomy="a1" role="principal" type="submit">
-            Guardar
+            {name_sheet_commit(@name_sheet)}
           </AdminComponents.action>
         </form>
       </AdminComponents.sheet>

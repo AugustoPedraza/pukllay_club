@@ -247,18 +247,21 @@ defmodule PukllayClubWeb.AdminComponents do
     <div class="pk-admin-field">
       <label for={@id} class="pk-admin-field__label-wrap">
         <span :if={@label} class="pk-admin-label pk-admin-label--field">{@label}</span>
-        <select
-          id={@id}
-          name={@name}
-          class={[
-            @class || "pk-admin-field__control",
-            @errors != [] && "pk-admin-field__control--error"
-          ]}
-          {@rest}
-        >
-          <option :if={@prompt} value="">{@prompt}</option>
-          {Form.options_for_select(@options, @value)}
-        </select>
+        <span class="pk-admin-field__select">
+          <select
+            id={@id}
+            name={@name}
+            class={[
+              @class || "pk-admin-field__control",
+              @errors != [] && "pk-admin-field__control--error"
+            ]}
+            {@rest}
+          >
+            <option :if={@prompt} value="">{@prompt}</option>
+            {Form.options_for_select(@options, @value)}
+          </select>
+          <CoreComponents.icon name="hero-chevron-down" class="pk-admin-field__chevron size-4" />
+        </span>
       </label>
       <.field_error :for={msg <- @errors}>{msg}</.field_error>
     </div>

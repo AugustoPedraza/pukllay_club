@@ -275,6 +275,16 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       assert html =~ "<select"
       assert html =~ "Bajo"
       assert html =~ "Alto"
+      assert html =~ "pk-admin-field__select"
+      assert html =~ "pk-admin-field__chevron"
+      assert html =~ "hero-chevron-down"
+    end
+
+    test "a select uses the same field box as a text input" do
+      css = components_css()
+
+      assert css =~ "select.pk-admin-field__control"
+      assert css =~ "appearance: none"
     end
 
     test "textarea type renders a textarea control" do

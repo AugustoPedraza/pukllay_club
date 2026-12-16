@@ -253,6 +253,37 @@
   padding-bottom: 10px;
 }
 
+/* A native <select> paints its own menu chrome (shorter box, system
+   type, system chevron). Strip that so Orden matches Nombre and
+   Subtítulo, and draw the disclosure with the same hero glyph every
+   other admin control uses. */
+.pk-admin-field__select {
+  position: relative;
+  display: block;
+}
+
+select.pk-admin-field__control {
+  appearance: none;
+  font-family: inherit;
+  height: 44px;
+  padding-right: 36px;
+  background-image: none;
+  cursor: pointer;
+}
+
+.pk-admin-field__chevron {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: auto;
+  margin-bottom: auto;
+  pointer-events: none;
+  color: var(--color-neutral);
+}
+
 .pk-admin-field__control--error {
   border-color: var(--color-error);
 }

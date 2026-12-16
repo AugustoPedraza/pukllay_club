@@ -7608,4 +7608,80 @@ body:has(#cierre) .pk-footer {
 
 /* PK CATALOG SURFACES END */
 
+/* Phone layout, under the 48rem admin swap. Every glyph is 2px larger
+   than the size it paints on desktop. The size-class rules cover icons
+   whose box comes from a Tailwind size utility. The rules after them
+   cover icons whose box is pinned by an earlier unlayered declaration
+   (an action glyph, the editor pencil, the description chevron), and
+   they sit later so they win that tie and add 2px to the painted size
+   rather than to the unused utility. */
+@media (max-width: 47.999rem) {
+  .size-3[class*="hero-"] {
+    width: calc(0.75rem + 2px);
+    height: calc(0.75rem + 2px);
+  }
+
+  .size-4[class*="hero-"] {
+    width: calc(1rem + 2px);
+    height: calc(1rem + 2px);
+  }
+
+  .size-5[class*="hero-"] {
+    width: calc(1.25rem + 2px);
+    height: calc(1.25rem + 2px);
+  }
+
+  .size-6[class*="hero-"] {
+    width: calc(1.5rem + 2px);
+    height: calc(1.5rem + 2px);
+  }
+
+  .size-8[class*="hero-"] {
+    width: calc(2rem + 2px);
+    height: calc(2rem + 2px);
+  }
+
+  .pk-admin-action:not(.pk-admin-action--a3) [class*="hero-"] {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pk-admin-action--a3 [class*="hero-"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .pk-admin-dash-box__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pk-editor-pencil {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pk-editor-opt__tick {
+    width: 22px;
+    height: 22px;
+  }
+
+  .pk-desc-toggle-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .pk-theme-toggle button > span[class*="hero-"] {
+    width: 16px;
+    height: 16px;
+  }
+
+  .pk-about-contact-links a svg,
+  .pk-footer-social svg,
+  .pk-drawer-social svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 /* This file is for your main application CSS */

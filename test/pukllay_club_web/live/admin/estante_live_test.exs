@@ -1021,6 +1021,22 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       refute html =~ "shelf-options-sheet"
     end
 
+    test "the plus names a new estante on this page", %{conn: conn} do
+      {:ok, lv, html} = live(conn, ~p"/admin/estantes")
+
+      refute html =~ ~s(href="/admin/estantes/administrar")
+
+      html = lv |> element("button[aria-label='Agregar un estante']") |> render_click()
+      assert html =~ "shelf-name-sheet"
+      assert html =~ "Nuevo estante"
+      assert html =~ "Crear estante"
+
+      lv |> form("#shelf-name-form", %{name: "Estante de prueba"}) |> render_submit()
+
+      assert Enum.any?(Shelves.list_shelves(), &(&1.name == "Estante de prueba"))
+      refute has_element?(lv, "#shelf-name-sheet")
+    end
+
     test "an empty estante offers its first box", %{conn: conn} do
       shelf = shelf_fixture(%{name: "Estante Sur"})
 
