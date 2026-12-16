@@ -38,9 +38,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   block are gone from this page; `Admin.SectionLive.Edit` keeps its own
   until the page it belongs to is rebuilt.
 
-  No delete action exists anywhere on this screen (E6 empty: cannot occur
-  at launch since plan 10's migration seeds 3 sections plus an empty
-  featured one; sections are hide-only, per D-17/E6). `Sections`' own
+  A hand-picked section is deleted from its own page, after a confirm
+  dialog. Featured, Outlet, and the automatic rows are not deletable.
+  `Sections`' own
   context calls (`settings_changeset/2` reading `kind` off the struct,
   the featured cap checked inside the insert transaction, 01.8.1-12's
   closure of T-01.8.1-56) are called exactly as before — this plan
@@ -68,20 +68,25 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
      |> assign(:create_sheet, false)
      |> assign(:placed, nil)
      |> assign(:landed_game_id, nil)
-     |> assign(:reorder_mode, false)
      |> assign(:revealed_section_id, nil)
-     |> assign(:reorder_snapshot, nil)
-     |> assign(:undo_snapshot, nil)
      |> load_sections()}
   end
 
   defp load_sections(socket) do
     sections = Sections.list_sections()
     featured = Enum.find(sections, & &1.featured)
+    others = Enum.reject(sections, & &1.featured)
+
+    other_members =
+      Map.new(others, fn section ->
+        members = if(section.kind == :manual, do: Sections.section_members(section), else: [])
+        {section.id, members}
+      end)
 
     socket
     |> assign(:featured, featured)
-    |> assign(:other_sections, Enum.reject(sections, & &1.featured))
+    |> assign(:other_sections, others)
+    |> assign(:other_members, other_members)
     |> assign(:featured_members, if(featured, do: Sections.section_members(featured), else: []))
     |> assign(:form, if(featured, do: to_form(Sections.change_section(featured))))
   end
@@ -336,44 +341,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   end
 
   @impl true
-  def handle_event("start-reorder", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:reorder_mode, true)
-     |> assign(:revealed_section_id, nil)
-     |> assign(:reorder_snapshot, Enum.map(socket.assigns.other_sections, & &1.id))}
-  end
-
-  @impl true
-  def handle_event("done-reorder", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:reorder_mode, false)
-     |> assign(:revealed_section_id, nil)
-     |> clear_snackbars()
-     |> assign(:landed_game_id, nil)
-     |> assign(:undo_snapshot, socket.assigns.reorder_snapshot)
-     |> assign(:reorder_snapshot, nil)}
-  end
-
-  @impl true
-  def handle_event("undo-reorder", _params, socket) do
-    case socket.assigns.undo_snapshot do
-      nil ->
-        {:noreply, socket}
-
-      snapshot ->
-        restore_section_order(snapshot)
-        {:noreply, socket |> assign(:undo_snapshot, nil) |> assign(:landed_game_id, nil) |> load_sections()}
-    end
-  end
-
-  @impl true
-  def handle_event("dismiss-reorder-snackbar", _params, socket) do
-    {:noreply, assign(socket, :undo_snapshot, nil)}
-  end
-
-  @impl true
   def handle_event("reveal-section", %{"id" => id}, socket) do
     case parse_id(id) do
       nil -> {:noreply, socket}
@@ -423,30 +390,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   end
 
   defp parse_id(_other), do: nil
-
-  # Restores `@other_sections` to `target_ids`' order using ONLY
-  # `Sections.move_section/2`'s existing adjacent-swap primitive (no new
-  # `Sections` function, per this plan's own scope) — a classic
-  # selection-sort-by-adjacent-transposition: for each target position in
-  # turn, bubble the wanted section up to it one swap at a time.
-  defp restore_section_order(target_ids) do
-    Enum.reduce(0..(length(target_ids) - 1), :ok, fn index, :ok ->
-      wanted_id = Enum.at(target_ids, index)
-      bubble_section_to(wanted_id, index)
-    end)
-  end
-
-  defp bubble_section_to(section_id, target_index) do
-    current_ids = Sections.list_sections() |> Enum.reject(& &1.featured) |> Enum.map(& &1.id)
-    current_index = Enum.find_index(current_ids, &(&1 == section_id))
-
-    if current_index && current_index > target_index do
-      {:ok, _section} = section_id |> Sections.get_section!() |> Sections.move_section(:up)
-      bubble_section_to(section_id, target_index)
-    else
-      :ok
-    end
-  end
 
   defp new_add_sheet(index, ids) do
     %{
@@ -532,7 +475,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   defp clear_snackbars(socket) do
     socket
     |> assign(:removed, nil)
-    |> assign(:undo_snapshot, nil)
     |> assign(:placed, nil)
     |> clear_flash(:info)
     |> clear_flash(:error)
@@ -595,15 +537,8 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   defp kind_tag_label(%{kind: :manual}), do: "personalizada"
   defp kind_tag_label(_automatic), do: "automática"
 
-  defp other_section_meta(%{kind: :manual} = section) do
-    count = length(Sections.section_members(section))
-    "#{count} juego#{if count == 1, do: "", else: "s"}"
-  end
-
-  defp other_section_meta(_automatic), do: nil
-
-  defp other_section_count(%{kind: :manual} = section), do: length(Sections.section_members(section))
-  defp other_section_count(_automatic), do: nil
+  defp game_count_label(1), do: "1 juego"
+  defp game_count_label(count), do: "#{count} juegos"
 
   @impl true
   def render(assigns) do
@@ -618,7 +553,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
       admin_chrome
       active_tab={:web}
     >
-      <div class="mx-auto w-full max-w-3xl space-y-6">
+      <div id="web-page" class="mx-auto w-full max-w-3xl space-y-6" phx-hook="AdminRail">
         <%!-- Sketch 070's `.phead`: the page title plus a trailing icon row.
         The "+" is the page's create control — the «Nueva fila» panel that used
         to sit open at the bottom of the page is now the sheet it opens. --%>
@@ -638,7 +573,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
           :if={@featured}
           id="web-destacada"
           class="pk-admin-web-destacada"
-          phx-hook="AdminRail"
         >
           <%!-- Sketch 070's `.fname`: the row's name IS the control that opens
           its settings (`aria-haspopup="dialog"`), so the Ajustes form no longer
@@ -710,59 +644,105 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
 
         <section :if={@other_sections != []} id="web-otras-filas" class="pk-admin-web-otras">
           <div class="pk-admin-web-otras-header">
-            <AdminComponents.reorder_header
-              :if={@reorder_mode}
-              title="Ordenar filas"
-              on_done={JS.push("done-reorder")}
-            />
-            <AdminComponents.list_section_label :if={!@reorder_mode}>
+            <AdminComponents.list_section_label>
               Otras filas
             </AdminComponents.list_section_label>
-            <AdminComponents.action
-              :if={!@reorder_mode}
-              anatomy="a3"
-              role="terciaria"
-              aria-label="Ordenar filas"
-              phx-click="start-reorder"
-            >
-              <.icon name="hero-arrows-up-down" class="size-5" />
-            </AdminComponents.action>
           </div>
 
-          <div :if={!@reorder_mode}>
-            <div :for={section <- @other_sections} class="pk-admin-web-otras-row">
-              <AdminComponents.list_row
-                id={"other-section-#{section.id}"}
-                class="pk-admin-web-otras-row__row"
-                name={section.name}
-                meta={other_section_meta(section)}
-                navigate={~p"/admin/secciones/#{section.id}"}
-                opens_page
-              >
-                <:trailing>
-                  <AdminComponents.kind_tag label={kind_tag_label(section)} />
-                  <AdminComponents.count_pill
-                    :if={other_section_count(section)}
-                    count={other_section_count(section)}
-                  />
-                </:trailing>
-              </AdminComponents.list_row>
-            </div>
-          </div>
-
-          <div :if={@reorder_mode} id="web-otras-reorder" phx-hook="AdminReorder">
-            <AdminComponents.reorder_row
+          <div id="web-otras-rows" phx-hook="AdminReorder">
+            <div
               :for={section <- @other_sections}
               id={"reorder-section-#{section.id}"}
-              revealed={@revealed_section_id == section.id}
-              on_reveal={JS.push("reveal-section", value: %{"id" => section.id})}
-              on_up={JS.push("move-up", value: %{"section-id" => section.id})}
-              on_down={JS.push("move-down", value: %{"section-id" => section.id})}
-              up_label={"Subir #{section.name}"}
-              down_label={"Bajar #{section.name}"}
+              class="pk-admin-web-fila"
+              data-pk-reorder-row
             >
-              {section.name}
-            </AdminComponents.reorder_row>
+              <div class="pk-admin-web-fila__head">
+                <.link
+                  id={"other-section-#{section.id}"}
+                  class="pk-admin-web-fila__open"
+                  navigate={~p"/admin/secciones/#{section.id}"}
+                >
+                  <p class="pk-admin-web-destacada__name">{section.name}</p>
+                  <p :if={section.kind == :manual} class="pk-admin-web-destacada__context">
+                    {game_count_label(length(@other_members[section.id]))}
+                  </p>
+                </.link>
+                <div class="pk-admin-web-fila__tools">
+                  <AdminComponents.kind_tag label={kind_tag_label(section)} />
+                  <AdminComponents.count_pill
+                    :if={section.kind == :manual}
+                    count={length(@other_members[section.id])}
+                  />
+                  <div
+                    :if={@revealed_section_id == section.id}
+                    class="pk-admin-reorder-row__arrows"
+                    role="group"
+                    aria-label="Orden"
+                  >
+                    <button
+                      type="button"
+                      class="pk-admin-reorder-row__arrow"
+                      data-pk-pressable="true"
+                      aria-label={"Subir #{section.name}"}
+                      phx-click={JS.push("move-up", value: %{"section-id" => section.id})}
+                    >
+                      <.icon name="hero-arrow-up" class="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      class="pk-admin-reorder-row__arrow"
+                      data-pk-pressable="true"
+                      aria-label={"Bajar #{section.name}"}
+                      phx-click={JS.push("move-down", value: %{"section-id" => section.id})}
+                    >
+                      <.icon name="hero-arrow-down" class="size-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    class="pk-admin-reorder-row__handle"
+                    data-pk-pressable="true"
+                    aria-label="Reordenar"
+                    phx-click={JS.push("reveal-section", value: %{id: section.id})}
+                  >
+                    <.icon name="hero-bars-3" class="size-5" />
+                  </button>
+                </div>
+              </div>
+
+              <div
+                :if={section.kind == :manual}
+                id={"web-fila-rail-#{section.id}"}
+                class={[
+                  "pk-admin-web-rail pk-admin-web-fila-rail",
+                  @other_members[section.id] == [] && "pk-admin-web-rail--empty"
+                ]}
+              >
+                <div :for={member <- @other_members[section.id]} class="pk-admin-web-box">
+                  <div role="img" aria-label={member.game.name} class="pk-admin-web-cover__art">
+                    <img
+                      :if={member.game.thumbnail_url}
+                      src={member.game.thumbnail_url}
+                      alt=""
+                      class="pk-admin-web-cover__img"
+                    />
+                    <div :if={!member.game.thumbnail_url} class="pk-admin-web-cover__fallback">
+                      <.icon name="hero-puzzle-piece" class="size-8" />
+                    </div>
+                  </div>
+                  <span class="pk-admin-web-box__caption">{member.game.name}</span>
+                </div>
+                <.link
+                  id={"web-fila-add-#{section.id}"}
+                  navigate={~p"/admin/secciones/#{section.id}"}
+                  class="pk-admin-web-slot pk-admin-web-slot--end"
+                  data-pk-pressable="true"
+                  aria-label={"Agregar un juego a #{section.name}"}
+                >
+                  <span class="pk-admin-web-slot__plus" aria-hidden="true">+</span>
+                </.link>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -942,14 +922,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
         message={"«#{@removed.name}» quitado de la fila."}
         action={%{label: "Deshacer", event: "undo-remove"}}
         on_close={JS.push("dismiss-remove-snackbar")}
-      />
-
-      <AdminComponents.snackbar
-        :if={@undo_snapshot}
-        id="web-reorder-snackbar"
-        message="Orden guardado"
-        action={%{label: "Deshacer", event: "undo-reorder"}}
-        on_close={JS.push("dismiss-reorder-snackbar")}
       />
     </Layouts.app>
     """

@@ -42,6 +42,19 @@
   padding-right: 100px;
 }
 
+.pk-estantes-board-row {
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.pk-estantes-board-row .pk-estantes-shelf {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+
 /* Mirrors `chrome.css`'s `.pk-admin-tab-badge` D-19g visual contract
    (18px, primary fill, "99+" above 99, absent at 0) at a different
    anchor — a 44px A3 icon button in a page header, not the tab bar's own
@@ -290,8 +303,47 @@
   margin-top: 32px;
 }
 
-#estantes-rail {
+/* An open shelf is one game per row on every width: cover, name, and
+   the place plus the facts that tell two boxes apart. */
+.pk-estantes-games {
+  display: flex;
+  flex-direction: column;
+}
+
+.pk-estantes-games .pk-admin-reorder-row {
   align-items: center;
+  border-bottom: 1px solid var(--stroke);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.pk-estantes-game__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pk-estantes-game__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-neutral);
+}
+
+.pk-estantes-game__icon--danger {
+  color: var(--color-error);
+}
+
+.pk-estantes-game--selected {
+  background: var(--color-accent);
 }
 
 /* One add control for a shelf with no fixed number of places. It sits

@@ -41,28 +41,70 @@ export default {
     }
     this.scrollToSelected()
 
-    // The Destacados rail grabs like the public sliders: a mouse or pen
-    // drags the row, a finger keeps the native swipe. A drag must not also
-    // open the cover or the end plus that the pointer landed on.
-    this.rail = this.el.querySelector("#web-destacada-rail")
+    // Every cover rail on this page grabs like the public sliders: a mouse
+    // or pen drags the row, a finger keeps the native swipe. A drag must
+    // not also open the cover or the end plus that the pointer landed on.
+    // Listen on the page, not one rail, so Otras filas get the same grab
+    // Destacados already had.
     this.drag = null
     this.suppressClick = false
+    this.coastFrame = null
+    this.coastRail = null
+
+    this.stopCoast = () => {
+      if (this.coastFrame) cancelAnimationFrame(this.coastFrame)
+      this.coastFrame = null
+      if (this.coastRail) this.coastRail.classList.remove("is-coasting")
+      this.coastRail = null
+    }
+
+    // A short glide after the pointer lets go. The row still tracks the
+    // pointer one-to-one while it is held; only the release eases out.
+    // Reduced motion stops where the pointer stopped.
+    this.coast = (rail, velocity) => {
+      this.stopCoast()
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      if (reduced || Math.abs(velocity) < 0.2) return
+      const speed = Math.max(-1.6, Math.min(1.6, velocity))
+      rail.classList.add("is-coasting")
+      this.coastRail = rail
+      let v = speed
+      const tick = () => {
+        v *= 0.9
+        rail.scrollLeft += v * 16
+        const max = rail.scrollWidth - rail.clientWidth
+        const edge = rail.scrollLeft <= 0 || rail.scrollLeft >= max - 1
+        if (edge || Math.abs(v) < 0.04) {
+          this.coastFrame = null
+          rail.classList.remove("is-coasting")
+          this.coastRail = null
+          return
+        }
+        this.coastFrame = requestAnimationFrame(tick)
+      }
+      this.coastFrame = requestAnimationFrame(tick)
+    }
 
     this.onPointerDown = (event) => {
-      if (!this.rail || event.pointerType === "touch" || event.button !== 0) return
-      // The end plus is a button. Capturing the pointer here would retarget
-      // its click onto the rail, so the sheet would never open.
+      const rail = event.target.closest(".pk-admin-web-rail")
+      if (!rail || !this.el.contains(rail)) return
+      if (event.pointerType === "touch" || event.button !== 0) return
+      // The end plus is a button or a link. Capturing the pointer here
+      // would retarget its click onto the rail, so it would never open.
       if (event.target.closest(".pk-admin-web-slot")) return
+      this.stopCoast()
       this.drag = {
+        rail,
         x: event.clientX,
-        scroll: this.rail.scrollLeft,
+        scroll: rail.scrollLeft,
         moved: false,
-        id: event.pointerId
+        id: event.pointerId,
+        points: [{x: event.clientX, t: performance.now()}]
       }
     }
 
     this.onDragStart = (event) => {
-      if (this.drag) event.preventDefault()
+      if (event.target.closest(".pk-admin-web-rail")) event.preventDefault()
     }
 
     this.onPointerMove = (event) => {
@@ -71,36 +113,39 @@ export default {
       if (!this.drag.moved) {
         if (Math.abs(dx) <= 4) return
         this.drag.moved = true
-        this.rail.classList.add("is-grabbing")
+        this.drag.rail.classList.add("is-grabbing")
         try {
-          this.rail.setPointerCapture(event.pointerId)
+          this.drag.rail.setPointerCapture(event.pointerId)
         } catch (_error) {}
       }
-      this.rail.scrollLeft = this.drag.scroll - dx
+      this.drag.rail.scrollLeft = this.drag.scroll - dx
+      this.drag.points.push({x: event.clientX, t: performance.now()})
+      if (this.drag.points.length > 8) this.drag.points.shift()
     }
 
     this.onPointerUp = (event) => {
       if (!this.drag || (event.pointerId && event.pointerId !== this.drag.id)) return
       this.suppressClick = this.drag.moved
+      const {rail, points, moved} = this.drag
+      rail.classList.remove("is-grabbing")
       this.drag = null
-      this.rail.classList.remove("is-grabbing")
+      if (moved) this.coast(rail, releaseVelocity(points))
     }
 
     this.onDragClick = (event) => {
       if (!this.suppressClick) return
+      if (!event.target.closest(".pk-admin-web-rail")) return
       event.preventDefault()
       event.stopPropagation()
       this.suppressClick = false
     }
 
-    if (this.rail) {
-      this.rail.addEventListener("dragstart", this.onDragStart)
-      this.rail.addEventListener("pointerdown", this.onPointerDown)
-      this.rail.addEventListener("pointermove", this.onPointerMove)
-      this.rail.addEventListener("pointerup", this.onPointerUp)
-      this.rail.addEventListener("pointercancel", this.onPointerUp)
-      this.rail.addEventListener("click", this.onDragClick, true)
-    }
+    this.el.addEventListener("dragstart", this.onDragStart)
+    this.el.addEventListener("pointerdown", this.onPointerDown)
+    this.el.addEventListener("pointermove", this.onPointerMove)
+    this.el.addEventListener("pointerup", this.onPointerUp)
+    this.el.addEventListener("pointercancel", this.onPointerUp)
+    this.el.addEventListener("click", this.onDragClick, true)
 
     // ---- D-19n pinned search ----
     this.onScroll = () => {
@@ -137,15 +182,26 @@ export default {
   },
 
   destroyed() {
+    this.stopCoast()
     window.removeEventListener("scroll", this.onScroll)
-
-    if (this.rail) {
-      this.rail.removeEventListener("dragstart", this.onDragStart)
-      this.rail.removeEventListener("pointerdown", this.onPointerDown)
-      this.rail.removeEventListener("pointermove", this.onPointerMove)
-      this.rail.removeEventListener("pointerup", this.onPointerUp)
-      this.rail.removeEventListener("pointercancel", this.onPointerUp)
-      this.rail.removeEventListener("click", this.onDragClick, true)
-    }
+    this.el.removeEventListener("dragstart", this.onDragStart)
+    this.el.removeEventListener("pointerdown", this.onPointerDown)
+    this.el.removeEventListener("pointermove", this.onPointerMove)
+    this.el.removeEventListener("pointerup", this.onPointerUp)
+    this.el.removeEventListener("pointercancel", this.onPointerUp)
+    this.el.removeEventListener("click", this.onDragClick, true)
   },
+}
+
+// Scroll speed, in pixels per millisecond, from the last moment of the
+// drag. Positive means the row keeps moving toward the covers on the right.
+function releaseVelocity(points) {
+  if (points.length < 2) return 0
+  const last = points[points.length - 1]
+  const recent = points.filter((point) => last.t - point.t <= 100)
+  const span = recent.length >= 2 ? recent : points.slice(-2)
+  const start = span[0]
+  const dt = last.t - start.t
+  if (dt < 16) return 0
+  return (start.x - last.x) / dt
 }

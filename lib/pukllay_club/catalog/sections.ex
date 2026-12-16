@@ -99,6 +99,17 @@ defmodule PukllayClub.Catalog.Sections do
   defp normalize_attrs(attrs), do: Map.new(attrs)
 
   @doc """
+  Deletes a hand-picked section and its membership. Featured, Outlet, and
+  automatic rows stay: those are not a filter staff created from Nueva fila.
+  `section_games` rows go with the section through the foreign key.
+  """
+  def delete_section(%Section{kind: :manual, featured: false, outlet: false} = section) do
+    Repo.delete(section)
+  end
+
+  def delete_section(%Section{}), do: {:error, :protected}
+
+  @doc """
   Swaps `section`'s walking-order `position` with its immediate neighbour
   in `direction` (`:up` moves it earlier, `:down` moves it later) — D-18,
   D-19. The featured section is never movable (D-18: it is always pinned

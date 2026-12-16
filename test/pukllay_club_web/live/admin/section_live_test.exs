@@ -109,29 +109,40 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
   describe "SectionLive.Index — Ordenar→Listo mode (062-B, R7 #4, T-01.8.2-68)" do
     setup :register_and_log_in_staff
 
-    test "at rest no Otras fila row shows a reorder control", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
+    test "a hand-picked Otras fila shows its games as a cover slider, with the add icon at the end",
+         %{conn: conn} do
+      section = section_fixture(%{name: "Fila con tapas", kind: :manual, sort: :manual})
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+      game =
+        game_fixture(%{
+          name: "Catán del slider",
+          thumbnail_url: "https://images.test.invalid/games/slider.webp"
+        })
 
-      refute has_element?(lv, "#web-otras-reorder")
-      refute has_element?(lv, "button[aria-label='Reordenar']")
+      add_game_to_section(section, game)
+
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones")
+
+      assert has_element?(lv, "#web-fila-rail-#{section.id}")
+      assert has_element?(lv, "#web-fila-add-#{section.id}")
+      assert html =~ "Catán del slider"
+      assert html =~ "pk-admin-web-cover__img"
+      assert html =~ "https://images.test.invalid/games/slider.webp"
+      # Reordering the fila stays on this page; the cover row is not a second reorder list.
+      assert has_element?(lv, "#reorder-section-#{section.id} button[aria-label='Reordenar']")
+      refute has_element?(lv, "#web-fila-rail-#{section.id} button[aria-label='Reordenar']")
     end
 
-    test "Ordenar filas enters the mode: a drag handle per row and Listo in the header", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
+    test "each Otras fila row has a drag handle and still opens the section", %{conn: conn} do
+      section = section_fixture(%{name: "Movible"})
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-
-      assert has_element?(lv, "#web-otras-reorder")
-      assert has_element?(lv, ~s(#web-otras-reorder[phx-hook="AdminReorder"]))
-      assert has_element?(lv, "#web-otras-reorder button[aria-label='Reordenar']")
-      assert has_element?(lv, "button", "Listo")
-      # the mode replaces the resting header — Otras filas and its own
-      # icon are gone while active
-      refute has_element?(lv, "button[aria-label='Ordenar filas']")
+      assert has_element?(lv, ~s(#web-otras-rows[phx-hook="AdminReorder"]))
+      assert has_element?(lv, "#reorder-section-#{section.id} button[aria-label='Reordenar']")
+      assert has_element?(lv, "#other-section-#{section.id}")
+      refute html =~ "Ordenar filas"
+      refute html =~ "hero-arrows-up-down"
     end
 
     test "tapping a handle reveals ↑/↓ on that row only", %{conn: conn} do
@@ -139,7 +150,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       b = section_fixture(%{name: "Sección B"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
 
       lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
 
@@ -156,7 +166,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       add_game_to_section(b, game_fixture(%{name: "Juego B"}))
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
       lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
 
       lv
@@ -172,40 +181,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
         |> Enum.map(& &1.title)
 
       assert home_titles == ["Sección B", "Sección A"]
-    end
-
-    test "Listo exits the mode and shows Orden guardado with a Deshacer snackbar", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-
-      html = lv |> element("button", "Listo") |> render_click()
-
-      refute has_element?(lv, "#web-otras-reorder")
-      assert html =~ "Orden guardado"
-      assert html =~ ~s(data-timeout="10000")
-    end
-
-    test "Deshacer restores the order in effect when Ordenar filas was entered", %{conn: conn} do
-      a = section_fixture(%{name: "Sección A", position: 500})
-      b = section_fixture(%{name: "Sección B", position: 501})
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-      lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
-
-      lv
-      |> element("button[aria-label='Bajar #{a.name}']")
-      |> render_click()
-
-      assert Repo.get!(Section, a.id).position == b.position
-
-      lv |> element("button", "Listo") |> render_click()
-      lv |> element("button[phx-click='undo-reorder']") |> render_click()
-
-      assert Repo.get!(Section, a.id).position == 500
-      assert Repo.get!(Section, b.id).position == 501
     end
   end
 
@@ -1409,61 +1384,17 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert html =~ "Carcassonne"
     end
 
-    test "at rest a member row shows no reorder control; Ordenar juegos enters the mode when sort is manual",
-         %{conn: conn} do
+    test "inside a section the games stay a list, not a cover slider", %{conn: conn} do
       section = section_fixture(%{kind: :manual, sort: :manual})
       game = game_fixture(%{name: "Catán"})
       add_game_to_section(section, game)
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
 
-      refute has_element?(lv, "#section-members-reorder")
-      assert has_element?(lv, "button[aria-label='Ordenar juegos']")
-
-      lv |> element("button[aria-label='Ordenar juegos']") |> render_click()
-      lv |> element("#reorder-member-#{game.id} button[aria-label='Reordenar']") |> render_click()
-
-      assert has_element?(lv, "button[aria-label='Subir Catán']")
-      assert has_element?(lv, "button[aria-label='Bajar Catán']")
-    end
-
-    test "no Ordenar juegos icon when sort is not manual", %{conn: conn} do
-      section = section_fixture(%{kind: :manual, sort: :name})
-      game = game_fixture(%{name: "Catán"})
-      add_game_to_section(section, game)
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
-
-      refute has_element?(lv, "button[aria-label='Ordenar juegos']")
-    end
-
-    test "Listo exits the mode and Deshacer restores the prior order", %{conn: conn} do
-      section = section_fixture(%{kind: :manual, sort: :manual})
-      first = game_fixture(%{name: "Primero"})
-      second = game_fixture(%{name: "Segundo"})
-      add_game_to_section(section, first, 1)
-      add_game_to_section(section, second, 2)
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
-      lv |> element("button[aria-label='Ordenar juegos']") |> render_click()
-      lv |> element("#reorder-member-#{first.id} button[aria-label='Reordenar']") |> render_click()
-
-      lv
-      |> element("button[aria-label='Bajar Primero']")
-      |> render_click()
-
-      html = lv |> element("button", "Listo") |> render_click()
-
-      refute has_element?(lv, "#section-members-reorder")
-      assert html =~ "Orden guardado"
-
-      order_after_move = Enum.map(Sections.section_members(section), & &1.game_id)
-      assert order_after_move == [second.id, first.id]
-
-      lv |> element("button[phx-click='undo-reorder']") |> render_click()
-
-      order_after_undo = Enum.map(Sections.section_members(section), & &1.game_id)
-      assert order_after_undo == [first.id, second.id]
+      assert has_element?(lv, "#section-member-#{game.id}")
+      refute html =~ "pk-section-members-rail"
+      refute html =~ "section-members-rail"
+      refute html =~ "Ordenar juegos"
     end
 
     test "a member row shows the game cover, and an empty frame when there is none", %{conn: conn} do
@@ -1486,12 +1417,14 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       assert covered =~ ~s(src="https://images.test.invalid/games/con-tapa.webp")
       assert covered =~ "pk-admin-row__cover"
+      assert covered =~ "Con tapa"
 
       bare =
         html |> String.split(~s(id="section-member-#{without_cover.id}"), parts: 2) |> Enum.at(1)
 
       refute bare =~ "<img"
       assert bare =~ "pk-admin-row__cover"
+      assert bare =~ "Sin tapa"
     end
 
     test "Quitar de la fila removes at once, with a Deshacer snackbar and no dialog", %{conn: conn} do
@@ -1501,7 +1434,9 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
       assert html =~ "Catán"
-      assert html =~ "Quitar de la fila"
+      assert html =~ "hero-trash"
+      assert html =~ "Quitar Catán de la fila"
+      refute html =~ "Quitar de la fila"
 
       html =
         lv
@@ -1513,6 +1448,36 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert html =~ ~s(data-timeout="10000")
       refute html =~ "pk-admin-dialog"
       refute html =~ "pk-admin-action--peligro"
+    end
+
+    test "a hand-picked section can be deleted from its own page", %{conn: conn} do
+      section = section_fixture(%{name: "Fila para borrar", kind: :manual, sort: :manual})
+
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
+
+      assert html =~ "Eliminar Fila para borrar"
+      refute html =~ "confirm-delete-section-dialog"
+
+      html = lv |> element("button[aria-label='Eliminar Fila para borrar']") |> render_click()
+      assert html =~ "confirm-delete-section-dialog"
+      assert html =~ "¿Eliminar Fila para borrar?"
+
+      {:ok, _index, index_html} =
+        lv
+        |> element("#confirm-delete-section-dialog button", "Eliminar")
+        |> render_click()
+        |> follow_redirect(conn, ~p"/admin/secciones")
+
+      refute index_html =~ "Fila para borrar"
+      refute Repo.get(Section, section.id)
+    end
+
+    test "an automatic section has no delete control", %{conn: conn} do
+      section = section_fixture(%{name: "Recientes de prueba", kind: :recent, sort: :recent})
+
+      {:ok, _lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
+
+      refute html =~ "Eliminar Recientes de prueba"
     end
 
     test "Deshacer restores the removed member", %{conn: conn} do
@@ -1580,6 +1545,9 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       assert html =~ "Splendor en venta"
       assert html =~ "$15.000"
+      assert html =~ "hero-currency-dollar"
+      assert html =~ "Precio de Splendor en venta"
+      refute html =~ ">Precio<"
       assert Sections.outlet_price(game.id) == 15_000
     end
   end
