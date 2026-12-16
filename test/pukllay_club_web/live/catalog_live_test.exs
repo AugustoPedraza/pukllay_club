@@ -1273,6 +1273,12 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       assert hook =~ "this.rail.scrollLeft = this.drag.scroll - dx"
       assert hook =~ "is-grabbing"
       assert hook =~ ~s[if (this.drag) e.preventDefault()]
+
+      # Capture on pointerdown retargets the click onto the rail, so a tap
+      # on a card never reaches its link. Capture starts only after the
+      # pointer has actually travelled.
+      before_move = hook |> String.split("this.drag.moved = true", parts: 2) |> hd()
+      refute before_move =~ "setPointerCapture"
     end
 
     test "the landing render includes the rail marker and both scroll controls with Spanish aria-labels, and no inline script tag",

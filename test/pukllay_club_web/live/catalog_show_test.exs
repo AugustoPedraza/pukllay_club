@@ -7,6 +7,8 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
 
   alias Plug.Conn.Query
   alias PukllayClub.Catalog.Reservation
+  alias PukllayClub.Catalog.Section
+  alias PukllayClub.Catalog.Sections
   alias PukllayClubWeb.CarouselRow
   alias PukllayClubWeb.CatalogFilters
   alias PukllayClubWeb.CatalogLive.Show
@@ -14,9 +16,9 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
 
   describe "outlet sale detail" do
     test "the sale link shows the price and a buy CTA; the regular link does not", %{conn: conn} do
-      outlet = PukllayClub.Repo.get_by!(PukllayClub.Catalog.Section, outlet: true)
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
       game = game_fixture(%{name: "Azul en venta"})
-      {:ok, _} = PukllayClub.Catalog.Sections.add_game(outlet, game.id, 15_000)
+      {:ok, _} = Sections.add_game(outlet, game.id, 15_000)
 
       {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
       assert sale =~ ~s(<h1 id="detail-title-block")
@@ -28,6 +30,25 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       {:ok, _lv, regular} = live(conn, ~p"/juegos/#{game}")
       refute regular =~ "$15.000"
       assert regular =~ "Reservar para el sábado"
+    end
+
+    test "the outlet WhatsApp message names the game and uses the name the visitor typed", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Azul en venta"})
+      {:ok, _} = Sections.add_game(outlet, game.id, 15_000)
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{game}?venta=1")
+      view |> element(".pk-poster-col button[phx-click='open-reservation']") |> render_click()
+
+      html = view |> form("#reservation-modal form", %{"nombre" => "Ana"}) |> render_submit()
+
+      doc = LazyHTML.from_fragment(html)
+      [href] = doc |> LazyHTML.query("#reservation-modal a[href^='https://wa.me/']") |> LazyHTML.attribute("href")
+      decoded = href |> String.split("text=", parts: 2) |> List.last() |> URI.decode_www_form()
+
+      assert decoded ==
+               ~s(¡Hola Pukllay! Mi nombre es Ana y me gustaría reservar el juego "Azul en venta". Quisiera más información para continuar.) <>
+                 "\n\n" <> url(~p"/juegos/#{game}?venta=1")
     end
   end
 
@@ -450,13 +471,21 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
     test "a game with band-mates renders the Juegos similares shelf with the weight-band subtitle and no Ver todo tile",
          %{conn: conn} do
       game = game_fixture(%{name: "Base", weight_band: "nivel_experto"})
-      game_fixture(%{name: "Bandmate", weight_band: "nivel_experto"})
+      bandmate = game_fixture(%{name: "Bandmate", weight_band: "nivel_experto"})
 
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
 
       assert html =~ "Juegos similares"
       assert html =~ "Otros juegos del mismo nivel: Nivel experto"
       refute html =~ "pk-see-all"
+
+      hrefs =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#similares [data-game-card]")
+        |> LazyHTML.attribute("href")
+
+      assert Enum.any?(hrefs, &(&1 =~ "/juegos/#{bandmate.id}"))
     end
 
     test "a game whose band has no other members renders no Juegos similares heading and the page still renders",

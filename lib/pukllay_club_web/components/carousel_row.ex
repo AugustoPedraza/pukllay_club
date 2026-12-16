@@ -236,9 +236,9 @@ defmodule PukllayClubWeb.CarouselRow do
             this.onPointerDown = (e) => {
               if (e.pointerType === "touch" || e.button !== 0) return
               if (e.target.closest("[data-scroll]")) return
-              this.drag = {x: e.clientX, scroll: this.rail.scrollLeft, moved: false}
-              this.rail.classList.add("is-grabbing")
-              this.rail.setPointerCapture(e.pointerId)
+              // Do not capture here. Capture retargets the click onto the
+              // rail, so a tap on a card never reaches its link.
+              this.drag = {x: e.clientX, scroll: this.rail.scrollLeft, moved: false, id: e.pointerId}
             }
 
             // A card is a link with an image, so the browser starts its own
@@ -249,15 +249,22 @@ defmodule PukllayClubWeb.CarouselRow do
             }
 
             this.onPointerMove = (e) => {
-              if (!this.drag) return
+              if (!this.drag || (e.pointerId && e.pointerId !== this.drag.id)) return
               const dx = e.clientX - this.drag.x
-              if (Math.abs(dx) > 4) this.drag.moved = true
+              if (!this.drag.moved) {
+                if (Math.abs(dx) <= 4) return
+                this.drag.moved = true
+                this.rail.classList.add("is-grabbing")
+                try {
+                  this.rail.setPointerCapture(e.pointerId)
+                } catch (_error) {}
+              }
               cancelAnimationFrame(this.frame)
               this.rail.scrollLeft = this.drag.scroll - dx
             }
 
-            this.onPointerUp = () => {
-              if (!this.drag) return
+            this.onPointerUp = (e) => {
+              if (!this.drag || (e.pointerId && e.pointerId !== this.drag.id)) return
               this.suppressClick = this.drag.moved
               this.drag = null
               this.rail.classList.remove("is-grabbing")

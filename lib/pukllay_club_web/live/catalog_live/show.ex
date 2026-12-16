@@ -1371,10 +1371,13 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # URL (via the same `Phoenix.Param` idiom `share_control/1` already uses)
   # so club staff reading the WhatsApp inbox can tap straight into the exact
   # game page rather than guess from a name alone.
+  # Outlet: the visitor types their own name (there is no member profile).
+  # The game name is filled from the page they reserved. The link lets staff
+  # open that exact sale page from the WhatsApp inbox.
   defp reservation_message(name, %Game{} = game, price) when is_integer(price) do
     game_url = url(~p"/juegos/#{game}?venta=1")
 
-    ~s(¡Hola! Soy #{name}. Me interesa comprar "#{game.name}" a #{Sections.format_price(price)}.) <>
+    ~s(¡Hola Pukllay! Mi nombre es #{name} y me gustaría reservar el juego "#{game.name}". Quisiera más información para continuar.) <>
       "\n\n" <> game_url
   end
 
