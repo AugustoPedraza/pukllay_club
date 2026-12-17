@@ -304,8 +304,9 @@
   }
 
   body:has(.pk-admin-tab-bar--app) .pk-admin-snackbar {
-    bottom: 16px;
-    left: calc(220px + 16px);
+    top: 16px;
+    right: 16px;
+    left: auto;
   }
 
   body:has(.pk-admin-tab-bar--app) .pk-estantes-add {

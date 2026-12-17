@@ -705,16 +705,25 @@ defmodule PukllayClubWeb.Layouts do
   defp admin_flash(assigns) do
     ~H"""
     <AdminComponents.snackbar
-      :if={msg = Phoenix.Flash.get(@flash, :info)}
-      id="admin-snackbar-info"
+      :if={msg = Phoenix.Flash.get(@flash, :success)}
+      id="admin-snackbar-success"
+      kind="success"
       message={msg}
-      on_close={JS.push("lv:clear-flash", value: %{key: :info})}
+      on_close={JS.push("lv:clear-flash", value: %{key: :success})}
     />
     <AdminComponents.snackbar
       :if={msg = Phoenix.Flash.get(@flash, :error)}
       id="admin-snackbar-error"
+      kind="error"
       message={msg}
       on_close={JS.push("lv:clear-flash", value: %{key: :error})}
+    />
+    <AdminComponents.snackbar
+      :if={msg = Phoenix.Flash.get(@flash, :info)}
+      id="admin-snackbar-info"
+      kind="info"
+      message={msg}
+      on_close={JS.push("lv:clear-flash", value: %{key: :info})}
     />
     """
   end

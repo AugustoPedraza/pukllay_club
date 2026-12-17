@@ -167,7 +167,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
          |> clear_snackbars()
          |> assign(:landed_game_id, nil)
          |> assign(:edit_sheet, false)
-         |> put_flash(:info, "Fila guardada.")}
+         |> put_flash(:success, "Fila guardada.")}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
@@ -430,7 +430,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
         |> assign(:placed, %{kind: :added, game_id: game_id})
 
       {:error, _reason} ->
-        assign(socket, :add_sheet, nil)
+        socket
+        |> assign(:add_sheet, nil)
+        |> clear_snackbars()
+        |> put_flash(:error, "No se pudo agregar el juego.")
     end
   end
 
@@ -458,7 +461,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
         |> assign(:placed, %{kind: :moved, game_id: game_id, from: original_index})
 
       {:error, _reason} ->
-        assign(socket, :add_sheet, nil)
+        socket
+        |> assign(:add_sheet, nil)
+        |> clear_snackbars()
+        |> put_flash(:error, "No se pudo mover el juego.")
     end
   end
 
@@ -477,6 +483,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
     |> assign(:removed, nil)
     |> assign(:placed, nil)
     |> clear_flash(:info)
+    |> clear_flash(:success)
     |> clear_flash(:error)
   end
 
@@ -911,6 +918,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
       <AdminComponents.snackbar
         :if={@placed}
         id="web-place-snackbar"
+        kind="success"
         message={placed_message(@placed)}
         action={%{label: "Deshacer", event: "undo-place"}}
         on_close={JS.push("dismiss-place-snackbar")}
@@ -919,6 +927,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
       <AdminComponents.snackbar
         :if={@removed}
         id="web-remove-snackbar"
+        kind="success"
         message={"«#{@removed.name}» quitado de la fila."}
         action={%{label: "Deshacer", event: "undo-remove"}}
         on_close={JS.push("dismiss-remove-snackbar")}

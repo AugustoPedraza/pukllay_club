@@ -86,7 +86,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
          |> assign(:section, section)
          |> assign(:page_title, section.name)
          |> assign(:form, to_form(Sections.change_section(section)))
-         |> put_flash(:info, "Fila guardada.")}
+         |> assign(:removed, nil)
+         |> clear_flash()
+         |> put_flash(:success, "Fila guardada.")}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
@@ -167,8 +169,11 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
             {:noreply,
              socket
              |> assign(:add_error, nil)
+             |> assign(:removed, nil)
              |> assign(:q, "")
              |> assign(:search_results, [])
+             |> clear_flash()
+             |> put_flash(:success, "Juego agregado")
              |> reload_members()}
 
           {:error, reason} ->
@@ -500,6 +505,7 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
       <AdminComponents.snackbar
         :if={@removed}
         id="section-remove-snackbar"
+        kind="success"
         message={"«#{@removed.name}» quitado de la fila."}
         action={%{label: "Deshacer", event: "undo-remove"}}
         on_close={JS.push("dismiss-remove-snackbar")}

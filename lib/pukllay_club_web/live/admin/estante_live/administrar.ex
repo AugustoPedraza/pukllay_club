@@ -597,6 +597,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@deleted_shelf}
         id="delete-shelf-snackbar"
+        kind="success"
         message="Estante eliminado"
         action={%{label: "Deshacer", event: "undo-delete"}}
         on_close={JS.push("dismiss-delete-snackbar")}
@@ -605,6 +606,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@undo_snapshot}
         id="administrar-reorder-snackbar"
+        kind="success"
         message="Orden guardado"
         action={%{label: "Deshacer", event: "undo-reorder"}}
         on_close={JS.push("dismiss-reorder-snackbar")}
@@ -613,6 +615,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@info_snackbar}
         id="administrar-info-snackbar"
+        kind="success"
         message={@info_snackbar.message}
         on_close={JS.push("dismiss-info-snackbar")}
       />

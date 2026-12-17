@@ -523,15 +523,20 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
          socket
          |> assign(:confirm_remove, nil)
          |> assign(:undo_snapshot, %{copy_id: removed.id, shelf_id: previous.shelf_id, position: previous.position})
+         |> clear_flash()
          |> assign(:action_snackbar, %{
            id: "estantes-action-snackbar",
+           kind: "success",
            message: "Juego quitado del estante",
            action: %{label: "Deshacer", event: "undo-place"}
          })
          |> stay_on_shelf()}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, :confirm_remove, nil)}
+        {:noreply,
+         socket
+         |> assign(:confirm_remove, nil)
+         |> put_flash(:error, "No se pudo quitar el juego.")}
     end
   end
 
@@ -746,15 +751,17 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           shelf_id: previous_shelf_id,
           position: previous_position
         })
+        |> clear_flash()
         |> assign(:action_snackbar, %{
           id: "estantes-action-snackbar",
+          kind: "success",
           message: message,
           action: %{label: "Deshacer", event: "undo-place"}
         })
         |> assign(:landed_copy_id, fresh.id)
 
       {:error, _reason} ->
-        socket
+        put_flash(socket, :error, "No se pudo ubicar el juego.")
     end
   end
 
@@ -1392,6 +1399,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       <AdminComponents.snackbar
         :if={@action_snackbar}
         id={@action_snackbar.id}
+        kind={@action_snackbar.kind}
         message={@action_snackbar.message}
         action={@action_snackbar.action}
         on_close={JS.push("dismiss-action-snackbar")}
@@ -1443,6 +1451,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       <AdminComponents.snackbar
         :if={@deleted_shelf}
         id="delete-shelf-snackbar"
+        kind="success"
         message="Estante eliminado"
         action={%{label: "Deshacer", event: "undo-delete"}}
         on_close={JS.push("dismiss-delete-snackbar")}
@@ -1451,6 +1460,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       <AdminComponents.snackbar
         :if={@info_snackbar}
         id="estantes-info-snackbar"
+        kind="success"
         message={@info_snackbar.message}
         on_close={JS.push("dismiss-info-snackbar")}
       />

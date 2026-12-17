@@ -175,7 +175,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Index do
          |> assign(:bgg_id_error, nil)
          |> assign(:edition_prompt, nil)
          |> assign(:add_game_sheet_open, false)
-         |> put_flash(:info, "Buscando info desde BGG")
+         |> put_flash(:success, "Buscando info desde BGG")
          |> land_on_fresh_draft(game)}
 
       # D-03 (revised 2026-09-14): a BGG id already claimed by any game
@@ -254,7 +254,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Index do
          |> assign(:bgg_id_error, nil)
          |> assign(:edition_prompt, nil)
          |> assign(:add_game_sheet_open, false)
-         |> put_flash(:info, "Edición agregada como borrador.")
+         |> put_flash(:success, "Edición agregada como borrador.")
          |> land_on_fresh_draft(game)}
 
       # A stale prompt (double-tap, a second tab) never inserts again — it
@@ -418,6 +418,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Index do
   defp enrichment_toast_for(%Game{enrichment_status: "enriched"} = game) do
     %{
       id: "enrichment-toast",
+      kind: "success",
       message: "#{game.name} agregado",
       action: %{label: "Editar", event: "edit-enriched-game"},
       game_id: game.id
@@ -427,6 +428,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Index do
   defp enrichment_toast_for(%Game{enrichment_status: "failed"} = game) do
     %{
       id: "enrichment-toast",
+      kind: "error",
       message: "No pudimos traer los datos BGG de ##{game.bgg_id}",
       action: %{label: "Editar", event: "edit-enriched-game"},
       game_id: game.id
@@ -788,6 +790,7 @@ defmodule PukllayClubWeb.Admin.GameLive.Index do
       <AdminComponents.snackbar
         :if={@enrichment_toast}
         id={@enrichment_toast.id}
+        kind={@enrichment_toast.kind}
         message={@enrichment_toast.message}
         action={@enrichment_toast.action}
         on_close={JS.push("dismiss-enrichment-toast")}

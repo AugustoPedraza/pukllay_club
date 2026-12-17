@@ -280,7 +280,8 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#web-cover-#{game.id}")
       assert html =~ "quitado de la fila"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "pk-admin-dialog"
       refute html =~ "pk-admin-action--peligro"
     end
@@ -318,7 +319,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       html = lv |> element("#web-slot-20") |> render_click()
 
       assert html =~ "Ya hay 20 juegos. Quitá uno para agregar otro."
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "Deshacer"
       refute has_element?(lv, "#web-add-sheet")
       assert members_with_positions(featured) == before
@@ -403,7 +404,8 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert Enum.map(members, & &1.game_id) == [first.id, second.id, picked.id]
       assert Enum.map(members, & &1.position) == [1, 2, 3]
       assert html =~ "Juego agregado"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
 
       lv |> element("button[phx-click='undo-place']") |> render_click()
 
@@ -1445,7 +1447,8 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#section-member-#{game.id}")
       assert html =~ "quitado de la fila"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "pk-admin-dialog"
       refute html =~ "pk-admin-action--peligro"
     end

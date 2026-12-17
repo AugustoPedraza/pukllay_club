@@ -1769,7 +1769,10 @@ defmodule PukllayClubWeb.LayoutsTest do
       assert chrome_css =~ ~r/--pk-tab-bar-total-h:\s*calc\(var\(--pk-tab-bar-h\)\s*\+\s*var\(--pk-tab-bar-inset\)\);/
       assert chrome_css =~ ~r/\.pk-admin-tab-bar\s*\{[^}]*height:\s*var\(--pk-tab-bar-total-h\);/
       assert chrome_css =~ ~r/\.pk-admin-tab-bar\s*\{[^}]*padding:\s*4px 4px max\(4px, var\(--pk-tab-bar-inset\)\);/
-      assert components_css =~ ~r/bottom:\s*calc\(var\(--pk-tab-bar-total-h\)\s*\+\s*12px\);/
+      assert components_css =~
+               ~r/\.pk-admin-snackbar\s*\{[^}]*top:\s*calc\(12px \+ env\(safe-area-inset-top, 0px\)\);/
+
+      refute components_css =~ ~r/bottom:\s*calc\(var\(--pk-tab-bar-total-h\)/
       assert chrome_css =~ ~r/\.pk-admin-has-tab-bar\s*\{\s*padding-bottom:\s*var\(--pk-tab-bar-total-h\);/
     end
 

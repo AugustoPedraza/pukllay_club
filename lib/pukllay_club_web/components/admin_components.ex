@@ -948,25 +948,18 @@ defmodule PukllayClubWeb.AdminComponents do
   # ============================================================
 
   @doc """
-  Renders D-19b/D-19c's one feedback component — the bottom snackbar,
-  replacing every top-positioned toast in the admin (`Layouts.admin_flash/1`
-  routes every `@admin_chrome` flash through this, per D-19c).
+  Renders the one admin notice. `Layouts.admin_flash/1` routes every
+  `@admin_chrome` flash through this. Public pages keep their own toast.
 
-  Bottom-anchored, above the tab bar (via `--pk-tab-bar-h`, a custom
-  property the chrome slice — plan 01.8.2-10 — sets; this component only
-  consumes it, with a `0px` fallback until that slice lands), on the
-  **inverse** surface (`--color-base-content` fill / `--color-base-100`
-  text — the theme's own base pair, swapped, so no new token is invented
-  and contrast is guaranteed by construction), 13px text, 8px radius.
+  A light card with a coloured left edge: purple for info, green for
+  an accepted action, pink for a failure. It sits at the top of the screen
+  on a phone and at the top right on a desktop.
 
-  `action` (optional `%{label: string, event: string}`) carries the
-  **duration contract literally in markup** — `data-timeout` is `10000`
-  when an action is present (Deshacer / Reintentar, closing early on
-  replacement or the ✕) and `4000` when it is not (D-19b) — so the
-  duration is assertable from the rendered HTML rather than buried in a
-  JS constant. Without an action, no ✕ renders at all. The message is
-  wrapped in a `role="status"`/`aria-live="polite"` live region so screen
-  readers announce it.
+  Every notice leaves after 3 seconds. `data-timeout` is `3000` either
+  way, so a Deshacer control is tappable until the card goes. The
+  `AdminEnter` hook clicks `[data-pk-toast-dismiss]` when that time is up.
+  The message is wrapped in a `role="status"`/`aria-live="polite"` live
+  region so screen readers announce it.
 
   A caller renders this at a single, stable `id` (see `admin_flash/1`'s
   own two fixed ids, one per flash kind) — a new snackbar patched into
@@ -978,30 +971,37 @@ defmodule PukllayClubWeb.AdminComponents do
   """
   attr :id, :string, required: true
   attr :message, :string, required: true
+  attr :kind, :string, default: "info", values: ~w(info success error)
   attr :action, :map, default: nil, doc: "%{label: string, event: string}"
   attr :on_close, JS, default: %JS{}
   attr :class, :any, default: nil
 
   def snackbar(assigns) do
-    # String literals, deliberately not integers: `mix format`/Styler
-    # rewrites a bare integer >= 10_000 with an underscore separator
-    # (`10_000`), which would defeat this plan's own `<verify>` — a literal
-    # `grep -n "10000\|4000"` against this file's source. A string literal
-    # is untouched by that formatter rule, so both D-19b durations stay
-    # grep-visible verbatim AND `mix format --check-formatted` stays green.
-    assigns = assign(assigns, :timeout, if(assigns.action, do: "10000", else: "4000"))
+    # A string literal, deliberately not an integer, so the 3 second
+    # duration stays grep-visible and `mix format` cannot rewrite it.
+    {icon, title} = snackbar_chrome(assigns.kind)
+
+    assigns =
+      assigns
+      |> assign(:timeout, "3000")
+      |> assign(:icon, icon)
+      |> assign(:title, title)
 
     ~H"""
     <div
       id={@id}
       phx-hook="AdminEnter"
-      class={["pk-admin-snackbar", @class]}
+      class={["pk-admin-snackbar", "pk-admin-snackbar--#{@kind}", @class]}
       data-pk-snackbar
       data-timeout={@timeout}
       role="status"
       aria-live="polite"
     >
-      <span class="pk-admin-snackbar__message">{@message}</span>
+      <CoreComponents.icon name={@icon} class="pk-admin-snackbar__icon size-6" />
+      <p class="pk-admin-snackbar__body">
+        <span class="pk-admin-snackbar__title">{@title}</span>
+        <span class="pk-admin-snackbar__message">{@message}</span>
+      </p>
       <div :if={@action} class="pk-admin-snackbar__actions">
         <.action
           anatomy="a2"
@@ -1011,13 +1011,24 @@ defmodule PukllayClubWeb.AdminComponents do
         >
           {@action.label}
         </.action>
-        <.action anatomy="a3" role="terciaria" aria-label="Cerrar" phx-click={@on_close}>
+        <.action
+          anatomy="a3"
+          role="terciaria"
+          aria-label="Cerrar"
+          data-pk-toast-dismiss
+          phx-click={@on_close}
+        >
           <CoreComponents.icon name="hero-x-mark" class="size-5" />
         </.action>
       </div>
+      <span :if={!@action} data-pk-toast-dismiss phx-click={@on_close} hidden></span>
     </div>
     """
   end
+
+  defp snackbar_chrome("success"), do: {"hero-check-circle", "Listo"}
+  defp snackbar_chrome("error"), do: {"hero-x-circle", "Error"}
+  defp snackbar_chrome(_info), do: {"hero-information-circle", "Info"}
 
   # ============================================================
   # Plan 01.8.2-08, Task 3 — the fixed foot save bar, the back row and the

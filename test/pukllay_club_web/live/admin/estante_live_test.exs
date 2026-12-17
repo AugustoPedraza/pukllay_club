@@ -345,7 +345,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
 
       html = render(lv)
       assert html =~ "cambió de lugar"
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
     end
   end
 
@@ -392,6 +392,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       html = lv |> element("#donde-va-shelf-#{empty_shelf.id}") |> render_click()
 
       assert html =~ "Juego ubicado"
+      assert html =~ "pk-admin-snackbar--success"
       refute html =~ "donde-va-sheet"
 
       fresh = Shelves.get_copy!(copy.id)
@@ -755,7 +756,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       html = render_click(lv, "que-va-aca-pick", %{"copy-id" => to_string(pending.id)})
 
       assert html =~ "cambió mientras elegías"
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
 
       # The would-be commit never happened — pending stays unplaced.
       assert Shelves.get_copy!(pending.id).shelf_id == nil
@@ -819,6 +820,8 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
 
       html = render_click(lv, "confirm-quitar", %{})
       assert html =~ "Juego quitado del estante"
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
 
       fresh_b = Shelves.get_copy!(b.id)
       assert fresh_b.shelf_id == nil

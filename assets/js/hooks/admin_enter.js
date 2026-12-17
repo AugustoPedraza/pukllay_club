@@ -20,7 +20,48 @@ const enterSelector =
 
 export default {
   mounted() {
+    this.arm()
+  },
+
+  updated() {
+    const next = this.signature()
+    if (next === this.armedKey) return
+    this.arm()
+  },
+
+  destroyed() {
+    this.clearTimers()
+  },
+
+  signature() {
+    const message = this.el.querySelector(".pk-admin-snackbar__message")?.textContent || ""
+    return `${this.el.dataset.timeout}|${message}`
+  },
+
+  arm() {
+    this.armedKey = this.signature()
     replayAdminEnter(this.el)
+    this.clearTimers()
+    this.el.classList.remove("is-leaving")
+    if (!this.el.hasAttribute("data-pk-snackbar")) return
+    const ms = Number(this.el.dataset.timeout)
+    if (!ms) return
+    const dismiss = () => this.el.querySelector("[data-pk-toast-dismiss]")?.click()
+    const reduce = !window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+    if (reduce) {
+      this.removeTimer = setTimeout(dismiss, ms)
+      return
+    }
+    const leaveMs = 280
+    this.leaveTimer = setTimeout(() => {
+      this.el.classList.add("is-leaving")
+      this.removeTimer = setTimeout(dismiss, leaveMs)
+    }, Math.max(0, ms - leaveMs))
+  },
+
+  clearTimers() {
+    clearTimeout(this.leaveTimer)
+    clearTimeout(this.removeTimer)
   },
 }
 

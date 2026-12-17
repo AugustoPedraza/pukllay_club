@@ -740,10 +740,6 @@ select.pk-admin-field__control {
   .pk-admin-overlay--open .pk-admin-dialog {
     animation: pk-admin-dialog-in var(--duration-base) var(--ease-standard) both;
   }
-
-  .pk-admin-snackbar {
-    animation: pk-admin-rise var(--duration-base) var(--ease-standard) both;
-  }
 }
 
 @keyframes pk-admin-modal-in {
@@ -1020,33 +1016,73 @@ body.pk-admin-overlay-open {
 }
 
 /* ============================================================
-   Plan 01.8.2-08 Task 2 — the one snackbar (D-19b, D-19c).
-   Bottom-anchored, above the tab bar — `--pk-tab-bar-total-h` is set by
-   the chrome slice (plan 01.8.2-10) and includes the notched phone's
-   safe-area inset, so the snackbar never sinks into that painted band.
-   Inverse surface: the theme's own base pair, swapped — no new token.
+   The admin notice. A light card with a colored leading edge.
+   Phone: across the top. Desktop: the top-right corner.
+   Every notice leaves after 3s.
    ============================================================ */
 .pk-admin-snackbar {
   position: fixed;
+  z-index: 80;
+  top: calc(12px + env(safe-area-inset-top, 0px));
   left: 16px;
   right: 16px;
-  bottom: calc(var(--pk-tab-bar-total-h) + 12px);
-  z-index: 80;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 400px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-  border-radius: 8px;
-  font-size: 13px;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--color-base-100);
+  color: var(--color-neutral);
+  border: 0;
+  border-left: 5px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-base-content) 16%, transparent);
+  font-size: 14px;
   box-sizing: border-box;
 }
 
-.pk-admin-snackbar__message {
+.pk-admin-snackbar--info {
+  border-left-color: var(--color-primary);
+}
+
+.pk-admin-snackbar--info .pk-admin-snackbar__icon {
+  color: var(--color-primary);
+}
+
+.pk-admin-snackbar--success {
+  border-left-color: var(--color-success);
+}
+
+.pk-admin-snackbar--success .pk-admin-snackbar__icon {
+  color: var(--color-success);
+}
+
+.pk-admin-snackbar--error {
+  border-left-color: var(--color-error);
+}
+
+.pk-admin-snackbar--error .pk-admin-snackbar__icon {
+  color: var(--color-error);
+}
+
+.pk-admin-snackbar__icon {
+  flex-shrink: 0;
+}
+
+.pk-admin-snackbar__body {
   flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.pk-admin-snackbar__title {
+  display: block;
+  font-weight: 800;
+  color: var(--color-base-content);
+}
+
+.pk-admin-snackbar__message {
+  display: block;
 }
 
 .pk-admin-snackbar__actions {
@@ -1055,11 +1091,65 @@ body.pk-admin-overlay-open {
   flex-shrink: 0;
 }
 
-/* The action/close controls sit on the snackbar's INVERSE surface, not the
-   page surface `action/1`'s own role colours assume — force both to the
-   snackbar's own foreground so they stay legible regardless of role/theme. */
-.pk-admin-snackbar .pk-admin-action {
-  color: inherit;
+@media (min-width: 48rem) {
+  .pk-admin-snackbar {
+    top: 16px;
+    right: 16px;
+    left: auto;
+    width: min(500px, calc(100vw - 32px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-admin-snackbar {
+    animation: pk-admin-toast-in var(--duration-slow) var(--ease-standard);
+  }
+
+  .pk-admin-snackbar.is-leaving {
+    animation: pk-admin-toast-out var(--duration-slow) var(--ease-standard) forwards;
+  }
+}
+
+@keyframes pk-admin-toast-in {
+  from {
+    transform: translateY(-120%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pk-admin-toast-out {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateY(-120%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
+  @keyframes pk-admin-toast-in {
+    from {
+      transform: translateX(110%);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes pk-admin-toast-out {
+    from {
+      transform: none;
+    }
+
+    to {
+      transform: translateX(110%);
+    }
+  }
 }
 
 /* ============================================================

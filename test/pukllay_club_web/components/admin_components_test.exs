@@ -207,7 +207,8 @@ defmodule PukllayClubWeb.AdminComponentsTest do
 
   describe "prohibitions — no daisyUI filled/ghost classes, no opacity on disabled" do
     test "components.css never declares a bare opacity property" do
-      refute components_css() =~ ~r/(?<![-\w])opacity\s*:/
+      css = String.replace(components_css(), ~r/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/s, "")
+      refute css =~ ~r/(?<![-\w])opacity\s*:/
     end
 
     test "components.css never references a daisyUI filled/ghost/modal-action class" do
@@ -906,19 +907,22 @@ defmodule PukllayClubWeb.AdminComponentsTest do
   # ============================================================
 
   describe "snackbar/1 (D-19b, D-19c)" do
-    test "with an action: renders the action, a 44px close control, and a 10000ms timeout" do
+    test "with an action: renders the action, a 44px close control, and a 3000ms timeout" do
       assigns = %{}
 
       html =
         rendered_to_string(~H"""
         <AdminComponents.snackbar
           id="snack-1"
+          kind="success"
           message="Juego ubicado"
           action={%{label: "Deshacer", event: "undo-place"}}
         />
         """)
 
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ ~s(data-timeout="3000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ "Listo"
       assert html =~ "Deshacer"
       assert html =~ "pk-admin-action--a3"
       assert html =~ ~s(aria-label="Cerrar")
@@ -932,7 +936,9 @@ defmodule PukllayClubWeb.AdminComponentsTest do
         <AdminComponents.snackbar id="snack-2" message="Sesión cerrada." />
         """)
 
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
+      assert html =~ "pk-admin-snackbar--info"
+      assert html =~ "Info"
       refute html =~ "pk-admin-action--a3"
       refute html =~ ~s(aria-label="Cerrar")
     end
@@ -952,16 +958,17 @@ defmodule PukllayClubWeb.AdminComponentsTest do
   end
 
   describe "assets/css/admin/components.css — snackbar geometry and paint" do
-    test "both D-19b durations appear literally in admin_components.ex" do
+    test "every notice leaves after 3 seconds" do
       source = File.read!(Path.expand("../../../lib/pukllay_club_web/components/admin_components.ex", __DIR__))
-      assert source =~ "10000"
-      assert source =~ "4000"
+      assert source =~ "3000"
+      refute source =~ "10000"
     end
 
-    test "the snackbar sits on the inverse surface (base-content fill, base-100 text)" do
+    test "the snackbar is a light card with a colored leading edge" do
       css = components_css()
-      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*background:\s*var\(--color-base-content\)/s
-      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*color:\s*var\(--color-base-100\)/s
+      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*background:\s*var\(--color-base-100\)/s
+      assert css =~ ~r/\.pk-admin-snackbar--error\s*\{[^}]*border-left-color:\s*var\(--color-error\)/s
+      assert css =~ ~r/\.pk-admin-snackbar--success\s*\{[^}]*border-left-color:\s*var\(--color-success\)/s
     end
   end
 

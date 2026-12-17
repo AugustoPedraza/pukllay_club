@@ -94,7 +94,7 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
 
       socket
       |> assign(:selected, nil)
-      |> put_flash(:info, "Nivel corregido.")
+      |> put_flash(:success, "Nivel corregido.")
       |> load_mismatches()
     end)
   end
@@ -106,7 +106,7 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
 
       socket
       |> assign(:selected, nil)
-      |> put_flash(:info, "Nivel corregido.")
+      |> put_flash(:success, "Nivel corregido.")
       |> load_mismatches()
     end)
   end
@@ -118,7 +118,7 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
 
       socket
       |> assign(:selected, nil)
-      |> put_flash(:info, "Nivel mantenido.")
+      |> put_flash(:success, "Nivel mantenido.")
       |> load_mismatches()
     end)
   end
