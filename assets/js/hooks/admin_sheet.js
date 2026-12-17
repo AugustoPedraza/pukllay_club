@@ -1,3 +1,5 @@
+import {replayAdminEnter} from "./admin_enter"
+
 // AdminSheet — the D-19e/D-19f interaction layer shared by AdminComponents'
 // `sheet/1` and `dialog/1` (plan 01.8.2-08). Named `admin_sheet.js` (not
 // `.hooks/`-colocated like `CarouselRow`'s `.CarouselScroll`) because both
@@ -80,7 +82,43 @@ const sheetMotion = "var(--duration-slow) var(--ease-standard)"
 
 // Slide a sheet panel off the bottom and fade its scrim. Resolves on
 // transitionend, or after 400ms if the panel was already off-screen and
-// the event never fires. Dialogs have no panel of this kind.
+// the event never fires. A dialog keeps its centred transform and only
+// drops a few pixels while it fades — slideDialogOut, just above.
+function slideDialogOut(panel, scrim) {
+  return new Promise((resolve) => {
+    if (!panel) {
+      resolve()
+      return
+    }
+
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      panel.removeEventListener("transitionend", onEnd)
+      resolve()
+    }
+    const onEnd = (event) => {
+      if (event.target === panel && event.propertyName === "opacity") finish()
+    }
+
+    panel.addEventListener("transitionend", onEnd)
+    panel.style.animation = "none"
+    panel.style.transform = "translate(-50%, -50%)"
+    panel.style.transition = `transform ${sheetMotion}, opacity ${sheetMotion}`
+    void panel.offsetWidth
+    panel.style.transform = "translate(-50%, calc(-50% + 8px))"
+    panel.style.opacity = "0"
+
+    if (scrim) {
+      scrim.style.transition = `opacity ${sheetMotion}`
+      scrim.style.opacity = "0"
+    }
+
+    window.setTimeout(finish, 400)
+  })
+}
+
 function slideSheetOut(panel, scrim) {
   return new Promise((resolve) => {
     if (!panel) {
@@ -314,6 +352,24 @@ export default {
     // A close click (✕, scrim) slides the panel away and only then reaches
     // LiveView, so the sheet is not removed mid-travel. The replayed click
     // must not be captured again.
+    if (this.isDialog && this.panel) {
+      this.onCloseClick = (event) => {
+        if (this.replaying || this.exitPlayed) return
+        if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return
+        const closer = event.target.closest("[data-pk-dialog-cancel], [data-pk-sheet-scrim]")
+        if (!closer || !this.el.contains(closer)) return
+        event.preventDefault()
+        event.stopPropagation()
+        this.exitPlayed = true
+        slideDialogOut(this.panel, this.scrim).then(() => {
+          this.replaying = true
+          closer.click()
+          this.replaying = false
+        })
+      }
+      this.el.addEventListener("click", this.onCloseClick, true)
+    }
+
     if (!this.isDialog && this.panel) {
       this.onCloseClick = (event) => {
         if (this.replaying || this.exitPlayed) return
@@ -337,8 +393,11 @@ export default {
       this.panel?.style.removeProperty("transform")
       this.panel?.style.removeProperty("transition")
       this.panel?.style.removeProperty("opacity")
+      this.scrim?.style.removeProperty("animation")
       this.scrim?.style.removeProperty("opacity")
       this.scrim?.style.removeProperty("transition")
+      replayAdminEnter(this.panel)
+      replayAdminEnter(this.scrim)
       // G-01.8.3-4a: acquire the document scroll lock. Guarded on
       // `overlayLockHeld` so a MutationObserver firing `onOpen` twice for
       // the same open (should not happen, but this instance's own flag is

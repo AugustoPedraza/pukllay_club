@@ -994,6 +994,7 @@ defmodule PukllayClubWeb.AdminComponents do
     ~H"""
     <div
       id={@id}
+      phx-hook="AdminEnter"
       class={["pk-admin-snackbar", @class]}
       data-pk-snackbar
       data-timeout={@timeout}

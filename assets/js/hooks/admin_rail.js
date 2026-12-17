@@ -20,6 +20,8 @@
 //      focused, and never within 140px of the top (a new screen always
 //      starts at scrollTop 0, so the pinned state never appears on a page
 //      nobody scrolled).
+import {enterSelector, replayAdminEnter} from "./admin_enter"
+
 export default {
   mounted() {
     this.searchWrap = this.el.querySelector("#estantes-search-wrap")
@@ -170,6 +172,14 @@ export default {
       }
     }
     window.addEventListener("scroll", this.onScroll, {passive: true})
+
+    // Opening a shelf and coming back reuse the same nodes, so the CSS
+    // animation never restarts on its own. Replay it when that switch
+    // changes (`data-raised`), and once on mount for a live navigation.
+    if (this.el.id === "estantes-page") {
+      this.lastRaised = this.el.getAttribute("data-raised")
+      this.el.querySelectorAll(enterSelector).forEach((el) => replayAdminEnter(el))
+    }
   },
 
   // Fires on every LiveView diff touching this hook's subtree — a no-op
@@ -179,6 +189,11 @@ export default {
   // update, only when the selection itself moved.
   updated() {
     this.scrollToSelected()
+    if (this.el.id !== "estantes-page") return
+    const raised = this.el.getAttribute("data-raised")
+    if (raised === this.lastRaised) return
+    this.lastRaised = raised
+    this.el.querySelectorAll(enterSelector).forEach((el) => replayAdminEnter(el))
   },
 
   destroyed() {

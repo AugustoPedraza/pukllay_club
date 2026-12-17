@@ -648,6 +648,12 @@ defmodule PukllayClubWeb.Layouts do
         @admin_chrome && "pk-admin-app",
         staff_session?(@current_scope) && !@suppress_tab_bar && "pk-admin-has-tab-bar"
       ]}>
+        <div :if={@admin_chrome} class="pk-admin-nav-skel" aria-hidden="true">
+          <span class="pk-admin-nav-skel__bar pk-admin-nav-skel__bar--title"></span>
+          <span class="pk-admin-nav-skel__bar"></span>
+          <span class="pk-admin-nav-skel__bar"></span>
+          <span class="pk-admin-nav-skel__bar pk-admin-nav-skel__bar--short"></span>
+        </div>
         {render_slot(@inner_block)}
       </div>
     </main>

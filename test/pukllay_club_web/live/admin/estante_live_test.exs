@@ -229,7 +229,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       refute html =~ "Solo, copia"
     end
 
-    test "exactly one search input renders in idle, searching and answered states", %{conn: conn} do
+    test "the list search stays while searching and leaves once a shelf is open", %{conn: conn} do
       shelf = shelf_fixture(%{name: "Estante Oeste"})
       copy = copy_fixture(%{game_id: game_fixture(%{name: "Único"}).id})
       {:ok, _} = Shelves.place_copy(copy.id, shelf.id, 0)
@@ -241,7 +241,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       assert count_occurrences(searching_html, ~s(id="estantes-search-input")) == 1
 
       answered_html = lv |> element("#suggestion-#{copy.id}") |> render_click()
-      assert count_occurrences(answered_html, ~s(id="estantes-search-input")) == 1
+      assert count_occurrences(answered_html, ~s(id="estantes-search-input")) == 0
     end
 
     test "picking a copy with no spot does not render an empty rail", %{conn: conn} do
@@ -264,7 +264,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       render_change(lv, "search", %{"q" => "volver"})
       lv |> element("#suggestion-#{copy.id}") |> render_click()
 
-      html = lv |> element(".pk-estantes-search__clear") |> render_click()
+      html = lv |> element("#estantes-back") |> render_click()
 
       assert html =~ "Estante Norte"
       refute html =~ "estante-copy-#{copy.id}"
@@ -283,7 +283,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       render_change(lv, "search", %{"q" => "recordado"})
       lv |> element("#suggestion-#{copy.id}") |> render_click()
 
-      html = lv |> element(".pk-estantes-search__clear") |> render_click()
+      html = lv |> element("#estantes-back") |> render_click()
 
       assert html =~ "Últimas búsquedas"
       assert html =~ ~s(id="recent-#{copy.id}")
@@ -1019,6 +1019,27 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       assert html =~ "confirm-delete-shelf-dialog"
       assert html =~ "¿Eliminar Estante A?"
       refute html =~ "shelf-options-sheet"
+    end
+
+    test "an open estante shows its name and a back control, without the list chrome", %{conn: conn} do
+      shelf = shelf_fixture(%{name: "Estante Abierto"})
+
+      {:ok, lv, html} = live(conn, ~p"/admin/estantes")
+
+      assert html =~ "pk-estantes-search"
+      assert html =~ "Agregar un estante"
+      assert html =~ "Pendientes"
+
+      html = lv |> element("#estantes-shelf-#{shelf.id}") |> render_click()
+
+      assert html =~ "pk-admin-page-title"
+      assert html =~ "Estante Abierto"
+      assert html =~ ~s(id="estantes-back")
+      refute html =~ "Todos los estantes"
+      refute html =~ "pk-estantes-search"
+      refute html =~ "Agregar un estante"
+      refute html =~ "Pendientes"
+      assert html =~ ~s(id="estantes-add")
     end
 
     test "the plus names a new estante on this page", %{conn: conn} do

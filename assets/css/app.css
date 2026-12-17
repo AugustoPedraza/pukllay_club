@@ -7682,6 +7682,19 @@ body:has(#cierre) .pk-footer {
     width: 18px;
     height: 18px;
   }
+
+  /* The phone draws a classic page bar. Hiding it keeps a bottom sheet
+     from shifting the page when the bar disappears, on the public site
+     the same way admin already does at every width. */
+  html,
+  html * {
+    scrollbar-width: none;
+  }
+
+  html::-webkit-scrollbar,
+  html *::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* This file is for your main application CSS */

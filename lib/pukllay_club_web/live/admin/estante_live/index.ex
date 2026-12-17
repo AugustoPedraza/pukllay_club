@@ -980,7 +980,21 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           `01.8.2-13`'s own Task 3 harness run). Visual order (title left,
           icons right) is unaffected — it is drawn purely by
           `position: absolute`, not by DOM order. --%>
-          <div class="pk-estantes-header-actions">
+          <div :if={@open_shelf} class="pk-estantes-shelf-head">
+            <button
+              type="button"
+              id="estantes-back"
+              class="pk-admin-back-row"
+              data-pk-pressable="true"
+              phx-click="close-shelf"
+            >
+              <.icon name="hero-chevron-left-mini" class="size-5" />
+              <span>Volver</span>
+            </button>
+            <h1 class="pk-admin-page-title">{@open_shelf.name}</h1>
+          </div>
+
+          <div :if={is_nil(@open_shelf)} class="pk-estantes-header-actions">
             <span class="pk-estantes-icon-badge">
               <AdminComponents.action
                 anatomy="a3"
@@ -1007,9 +1021,9 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
               <.icon name="hero-plus" class="size-5" />
             </AdminComponents.action>
           </div>
-          <h1 class="pk-admin-page-title pk-estantes-title">Estantes</h1>
+          <h1 :if={is_nil(@open_shelf)} class="pk-admin-page-title pk-estantes-title">Estantes</h1>
 
-          <div id="estantes-search-wrap" class="pk-estantes-search-wrap">
+          <div :if={is_nil(@open_shelf)} id="estantes-search-wrap" class="pk-estantes-search-wrap">
             <form id="estantes-search-form" phx-change="search" class="pk-estantes-search">
               <input
                 type="text"
@@ -1184,15 +1198,6 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           </div>
 
           <div :if={@open_shelf} class="pk-estantes-answer">
-            <AdminComponents.action anatomy="a2" role="terciaria" phx-click="close-shelf">
-              Todos los estantes
-            </AdminComponents.action>
-
-            <div class="pk-estantes-estante-context">
-              <.icon name="hero-archive-box" class="size-4" />
-              <span>{@open_shelf.name}</span>
-            </div>
-
             <div :if={@copies == []} class="pk-estantes-empty">
               <p>Este estante está vacío.</p>
             </div>

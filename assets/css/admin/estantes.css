@@ -298,9 +298,44 @@
   color: var(--color-neutral);
 }
 
-/* answered state (decision 61): field -> answer 32px */
+@media (prefers-reduced-motion: no-preference) {
+  .pk-estantes-shelf-head,
+  .pk-estantes-answer,
+  .pk-estantes-board,
+  .pk-estantes-header-actions,
+  .pk-estantes-search-wrap {
+    animation: pk-admin-rise var(--duration-base) var(--ease-standard) backwards;
+  }
+
+  .pk-admin-app.is-entering .pk-estantes-shelf-head,
+  .pk-admin-app.is-entering .pk-estantes-answer,
+  .pk-admin-app.is-entering .pk-estantes-board,
+  .pk-admin-app.is-entering .pk-estantes-header-actions,
+  .pk-admin-app.is-entering .pk-estantes-search-wrap {
+    animation: none;
+  }
+}
+
+button.pk-admin-back-row {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.pk-estantes-shelf-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* The open shelf sits under its own title. The old 32px gap was the
+   distance from the list search field, which is not on this screen. */
 .pk-estantes-answer {
-  margin-top: 32px;
+  margin-top: 24px;
 }
 
 /* An open shelf is one game per row on every width: cover, name, and
