@@ -76,6 +76,9 @@ defmodule PukllayClubWeb.CarouselRow do
   # unchanged. Set, it wraps the heading in a real navigable anchor with a
   # "Ver todos" cue — see the moduledoc paragraph above.
   attr :href, :string, default: nil
+  # Detail page's Juegos similares row. Cards stack the weight band and the
+  # rating under the cover. Home shelves leave this false.
+  attr :labeled, :boolean, default: false
 
   def carousel_row(assigns) do
     ~H"""
@@ -223,6 +226,63 @@ defmodule PukllayClubWeb.CarouselRow do
               })
             }
             this.rail.addEventListener("scroll", this.onScroll, {passive: true})
+
+            // A mouse or pen can grab the row and drag it. A finger keeps
+            // the native swipe, which already has momentum and must still
+            // be free to scroll the page when the gesture is vertical.
+            this.drag = null
+            this.suppressClick = false
+
+            this.onPointerDown = (e) => {
+              if (e.pointerType === "touch" || e.button !== 0) return
+              if (e.target.closest("[data-scroll]")) return
+              // Do not capture here. Capture retargets the click onto the
+              // rail, so a tap on a card never reaches its link.
+              this.drag = {x: e.clientX, scroll: this.rail.scrollLeft, moved: false, id: e.pointerId}
+            }
+
+            // A card is a link with an image, so the browser starts its own
+            // drag of that link and stops delivering pointer moves. Cancelling
+            // it while a grab is in progress lets the row follow the pointer.
+            this.onDragStart = (e) => {
+              if (this.drag) e.preventDefault()
+            }
+
+            this.onPointerMove = (e) => {
+              if (!this.drag || (e.pointerId && e.pointerId !== this.drag.id)) return
+              const dx = e.clientX - this.drag.x
+              if (!this.drag.moved) {
+                if (Math.abs(dx) <= 4) return
+                this.drag.moved = true
+                this.rail.classList.add("is-grabbing")
+                try {
+                  this.rail.setPointerCapture(e.pointerId)
+                } catch (_error) {}
+              }
+              cancelAnimationFrame(this.frame)
+              this.rail.scrollLeft = this.drag.scroll - dx
+            }
+
+            this.onPointerUp = (e) => {
+              if (!this.drag || (e.pointerId && e.pointerId !== this.drag.id)) return
+              this.suppressClick = this.drag.moved
+              this.drag = null
+              this.rail.classList.remove("is-grabbing")
+            }
+
+            this.onDragClick = (e) => {
+              if (!this.suppressClick) return
+              e.preventDefault()
+              e.stopPropagation()
+              this.suppressClick = false
+            }
+
+            this.rail.addEventListener("dragstart", this.onDragStart)
+            this.rail.addEventListener("pointerdown", this.onPointerDown)
+            this.rail.addEventListener("pointermove", this.onPointerMove)
+            this.rail.addEventListener("pointerup", this.onPointerUp)
+            this.rail.addEventListener("pointercancel", this.onPointerUp)
+            this.rail.addEventListener("click", this.onDragClick, true)
           },
           updated() {
             this.sync()
@@ -233,6 +293,12 @@ defmodule PukllayClubWeb.CarouselRow do
           destroyed() {
             this.el.removeEventListener("click", this.onClick)
             this.rail.removeEventListener("scroll", this.onScroll)
+            this.rail.removeEventListener("dragstart", this.onDragStart)
+            this.rail.removeEventListener("pointerdown", this.onPointerDown)
+            this.rail.removeEventListener("pointermove", this.onPointerMove)
+            this.rail.removeEventListener("pointerup", this.onPointerUp)
+            this.rail.removeEventListener("pointercancel", this.onPointerUp)
+            this.rail.removeEventListener("click", this.onDragClick, true)
             cancelAnimationFrame(this.scrollFrame)
             this.resizeObserver?.disconnect()
             cancelAnimationFrame(this.frame)
@@ -284,6 +350,8 @@ defmodule PukllayClubWeb.CarouselRow do
             :for={{dom_id, game} <- @games}
             id={dom_id}
             game={game}
+            labeled={@labeled}
+            store={!@labeled}
             class={["pk-poster-card", @variant == :hero && "is-hero"]}
           />
           <%!-- Permanent trailing skeleton placeholders (quick task

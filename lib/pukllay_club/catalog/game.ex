@@ -45,6 +45,8 @@ defmodule PukllayClub.Catalog.Game do
     field :gallery_urls, {:array, :string}, default: []
     field :bgg_payload, :map
     field :enrichment_status, :string, default: "pending"
+    # Set only while rendering the Outlet section. Never stored on the game.
+    field :sale_price, :integer, virtual: true
     # Lifecycle status (D-04/D-08, migration `add_status_to_games`) — every
     # public read path in `PukllayClub.Catalog` filters on this; the admin
     # read path (`get_game!/1`) does not. Defaults to `:published` because

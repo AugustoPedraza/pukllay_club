@@ -7,10 +7,50 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
 
   alias Plug.Conn.Query
   alias PukllayClub.Catalog.Reservation
+  alias PukllayClub.Catalog.Section
+  alias PukllayClub.Catalog.Sections
   alias PukllayClubWeb.CarouselRow
   alias PukllayClubWeb.CatalogFilters
   alias PukllayClubWeb.CatalogLive.Show
   alias PukllayClubWeb.GameChips
+
+  describe "outlet sale detail" do
+    test "the sale link shows the price and a buy CTA; the regular link does not", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Azul en venta"})
+      {:ok, _} = Sections.add_game(outlet, game.id, 15_000)
+
+      {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
+      assert sale =~ ~s(<h1 id="detail-title-block")
+      assert sale =~ ~s(<p class="pk-sale-price">$15.000</p>)
+      assert sale =~ "Reservar"
+      refute sale =~ "Reservar · "
+      refute sale =~ "Reservar para el sábado"
+
+      {:ok, _lv, regular} = live(conn, ~p"/juegos/#{game}")
+      refute regular =~ "$15.000"
+      assert regular =~ "Reservar para el sábado"
+    end
+
+    test "the outlet WhatsApp message names the game and uses the name the visitor typed", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Azul en venta"})
+      {:ok, _} = Sections.add_game(outlet, game.id, 15_000)
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{game}?venta=1")
+      view |> element(".pk-poster-col button[phx-click='open-reservation']") |> render_click()
+
+      html = view |> form("#reservation-modal form", %{"nombre" => "Ana"}) |> render_submit()
+
+      doc = LazyHTML.from_fragment(html)
+      [href] = doc |> LazyHTML.query("#reservation-modal a[href^='https://wa.me/']") |> LazyHTML.attribute("href")
+      decoded = href |> String.split("text=", parts: 2) |> List.last() |> URI.decode_www_form()
+
+      assert decoded ==
+               ~s(¡Hola Pukllay! Mi nombre es Ana y me gustaría reservar el juego "Azul en venta". Quisiera más información para continuar.) <>
+                 "\n\n" <> url(~p"/juegos/#{game}?venta=1")
+    end
+  end
 
   describe "GET /juegos/:id" do
     test "returns 200 for an unauthenticated visitor and renders the full title (CATALOG-08)", %{
@@ -333,12 +373,75 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.text()
 
       assert crumb_current_text == "Juego Detalle Shell"
+      assert html =~ "pk-crumb-back"
+      assert html =~ "hero-chevron-left"
       assert html =~ "pk-footer"
     end
 
-    test "the header renders a role=search form whose action is the catalog root (01.1-08)", %{
-      conn: conn
-    } do
+    test "typing in the header search lists the matching games, and each row opens that game",
+         %{conn: conn} do
+      current = game_fixture(%{name: "Azul"})
+      catan = game_fixture(%{name: "Catan"})
+      carcassonne = game_fixture(%{name: "Carcassonne"})
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{current}")
+      view |> element(".pk-search-morph-toggle") |> render_click()
+
+      html = view |> form("form[role='search']") |> render_change(%{q: "Ca"})
+
+      assert html =~ "pk-search-suggestions"
+      assert has_element?(view, "#search-suggestion-#{catan.id}", "Catan")
+
+      assert has_element?(
+               view,
+               "#search-suggestion-#{catan.id} img[src='#{catan.thumbnail_url}']"
+             )
+
+      assert has_element?(view, "#search-suggestion-#{carcassonne.id}", "Carcassonne")
+      refute has_element?(view, "#search-suggestion-#{current.id}")
+
+      href =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#search-suggestion-#{catan.id}")
+        |> LazyHTML.attribute("href")
+        |> List.first()
+
+      assert href =~ "/juegos/"
+      refute has_element?(view, "#pk-search-suggestions-outlet")
+    end
+
+    test "a match that is also in Outlet is listed again under an Outlet separator", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      current = game_fixture(%{name: "Azul"})
+      catan = game_fixture(%{name: "Catan"})
+      other = game_fixture(%{name: "Carcassonne"})
+      {:ok, _} = Sections.add_game(outlet, catan.id, 65_000)
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{current}")
+      view |> element(".pk-search-morph-toggle") |> render_click()
+
+      html = view |> form("#detail-search-form") |> render_change(%{q: "Ca"})
+
+      assert has_element?(view, "#pk-search-suggestions-outlet", "Outlet")
+      assert has_element?(view, "#search-suggestion-#{catan.id}", "Catan")
+      assert has_element?(view, "#search-suggestion-outlet-#{catan.id}", "Catan")
+      refute has_element?(view, "#search-suggestion-outlet-#{other.id}")
+
+      href = fn id ->
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(id)
+        |> LazyHTML.attribute("href")
+        |> List.first()
+      end
+
+      assert href.("#search-suggestion-#{catan.id}") =~ "/juegos/"
+      refute href.("#search-suggestion-#{catan.id}") =~ "venta=1"
+      assert href.("#search-suggestion-outlet-#{catan.id}") =~ "venta=1"
+    end
+
+    test "the header search stays on the page and only lists suggestions", %{conn: conn} do
       game = game_fixture()
 
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
@@ -350,7 +453,8 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.to_html()
 
       assert header_html =~ ~s(role="search")
-      assert header_html =~ ~s(action="/")
+      assert header_html =~ ~s(phx-submit="suggest")
+      refute header_html =~ ~s(action="/")
     end
 
     test "the #app-header subtree contains no join-CTA label (D-05 superseded, plan 01.1-08)", %{
@@ -431,13 +535,21 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
     test "a game with band-mates renders the Juegos similares shelf with the weight-band subtitle and no Ver todo tile",
          %{conn: conn} do
       game = game_fixture(%{name: "Base", weight_band: "nivel_experto"})
-      game_fixture(%{name: "Bandmate", weight_band: "nivel_experto"})
+      bandmate = game_fixture(%{name: "Bandmate", weight_band: "nivel_experto"})
 
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
 
       assert html =~ "Juegos similares"
       assert html =~ "Otros juegos del mismo nivel: Nivel experto"
       refute html =~ "pk-see-all"
+
+      hrefs =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#similares [data-game-card]")
+        |> LazyHTML.attribute("href")
+
+      assert Enum.any?(hrefs, &(&1 =~ "/juegos/#{bandmate.id}"))
     end
 
     test "a game whose band has no other members renders no Juegos similares heading and the page still renders",
@@ -851,20 +963,24 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       refute html =~ "id=\"game-description\""
     end
 
-    test "the description declares justify and text-justify: inter-word, unconditional at every width" do
+    test "the description keeps one left measure whether the text is open or closed" do
       block =
         case Regex.run(~r/(?m)^\.pk-desc\s*\{([^}]*)\}/s, css_source()) do
           [_, body] -> body
           nil -> flunk("No top-level `.pk-desc { ... }` rule found in assets/css/app.css")
         end
 
-      assert block =~ ~r/text-align:\s*justify;/,
-             "`.pk-desc` must declare `text-align: justify` unconditionally (UAT item 6 — " <>
-               "the alignment must hold at every viewport width, not just desktop)."
+      assert block =~ ~r/text-align:\s*left;/,
+             "`.pk-desc` must stay left-aligned. Justify stretches the clamped third line " <>
+               "and then the open paragraph reflows to a different measure."
 
-      assert block =~ ~r/text-justify:\s*inter-word;/,
-             "`.pk-desc` must declare `text-justify: inter-word` — word-based justification is " <>
-               "the right setting for Spanish prose regardless of the clip mechanism."
+      refute block =~ ~r/text-align:\s*justify;/,
+             "`.pk-desc` must not justify. The clamped box treats its last visible line as a " <>
+               "full line and pads the words apart, so opening the text changes the size."
+
+      assert block =~ ~r/padding-right:\s*2\.75rem;/,
+             "`.pk-desc` must keep the toggle's right inset in both states. It used to live " <>
+               "only on `.is-clamped`, so opening the text made every line 2.75rem wider."
     end
 
     test "the collapsed description clips via a native three-line clamp with a native ellipsis" do
@@ -1809,6 +1925,46 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       refute html =~ ~r/\son[a-z]+=/
     end
 
+    test "the reserve bar stays through the end of the page, and the up button shows once the poster starts leaving" do
+      hook =
+        "lib/pukllay_club_web/live/catalog_live/show.ex"
+        |> File.read!()
+        |> String.split(~s(name=".DetailChrome">), parts: 2)
+        |> Enum.at(1)
+        |> String.split("</script>", parts: 2)
+        |> hd()
+        |> String.replace(~r{//[^\n]*}, "")
+        |> String.replace(~r/\s+/, " ")
+
+      refute hook =~ ~s|classList.add("is-hidden")|,
+             "a scroll gesture must not hide the reserve bar"
+
+      refute hook =~ "is-parked",
+             "the reserve bar must stay on screen at the end of the page, and the up button must not leave with the footer"
+
+      refute hook =~ "is-scroll-ready",
+             "the up button must not appear apart from the title bar"
+
+      assert hook =~
+               ~s[toggle( "is-visible", !!posterLeaving || !!scrolledPastTitle )],
+             "the whole title bar, name included, shows once the cover starts leaving"
+    end
+
+    test "the reserve bar reserves only its own height under the page" do
+      css =
+        "assets/css/app.css"
+        |> File.read!()
+        |> String.replace(~r|/\*.*?\*/|s, "")
+
+      [_, block] = Regex.run(~r/body\.pk-has-cta-bar\s*\{([^}]*)\}/, css)
+
+      refute block =~ "9.25rem",
+             "148px was the old two-row bar; the live bar is one row and the extra space shows under the footer"
+
+      assert block =~ "padding-bottom: calc(0.75rem * 2 + 2.75rem + 1px)",
+             "clearance is the bar's own padding, the 44px button, and its 1px top border"
+    end
+
     # G-01.2-21 task 2: the lightbox is now always rendered (state lives in
     # the is-open class + aria-hidden, not in whether the element exists —
     # see app.css's own comment on why display can no longer gate this), so
@@ -2169,11 +2325,9 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
     # CSS class toggles) and have no LiveView render-test equivalent — they
     # are routed to 01.1-VALIDATION.md's Manual-Only table rather than faked
     # here:
-    #   - the CTA bar's debounced hide-while-scrolling and its ~200ms return
-    #   - the CTA bar and title-echo bar both parking at the real footer,
-    #     with the reserved body padding collapsing in the same transition
-    #   - the title-echo bar's fade-in once the real <h1> has scrolled past
-    #     the header
+    #   - the reserve bar staying on screen through the footer
+    #   - the up button showing once the cover starts leaving, and the
+    #     title echo fading in once the real <h1> has scrolled past the header
   end
 
   describe "buy-box redesign — panel, poster aspect, CTA prominence, cover fallback (D-07)" do
@@ -3552,6 +3706,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
                "reserve",
                "select-image",
                "select-lightbox-image",
+               "suggest",
                "toggle-description",
                "validate-reservation"
              ],
@@ -3644,7 +3799,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         doc |> LazyHTML.query(".pk-search-morph-toggle") |> LazyHTML.attribute("aria-expanded") == ["false"]
     end
 
-    test "renders closed on arrival, with the native GET search form inside the morph", %{conn: conn} do
+    test "renders closed on arrival, and the header search stays on this page", %{conn: conn} do
       game = game_fixture()
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
 
@@ -3656,8 +3811,9 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.from_document()
         |> LazyHTML.query(".pk-search-morph #pk-nav-search-region form[role='search']")
 
-      assert LazyHTML.attribute(form, "action") == ["/"]
-      assert LazyHTML.attribute(form, "method") == ["get"]
+      assert LazyHTML.attribute(form, "phx-submit") == ["suggest"]
+      assert LazyHTML.attribute(form, "action") == []
+      assert LazyHTML.attribute(form, "method") == []
 
       assert html
              |> LazyHTML.from_document()
@@ -3855,7 +4011,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
 
       filtered_html =
         index_view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Catán"})
 
       href =

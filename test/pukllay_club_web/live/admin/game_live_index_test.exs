@@ -721,8 +721,9 @@ defmodule PukllayClubWeb.Admin.GameLiveIndexTest do
 
       html = render(lv)
       assert html =~ "On Mars agregado"
+      assert html =~ "pk-admin-snackbar--success"
       assert html =~ "Editar"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ ~s(data-timeout="3000")
     end
 
     test "a failed arrival shows a snackbar naming the bgg_id, not the game's name", %{conn: conn} do
@@ -740,8 +741,9 @@ defmodule PukllayClubWeb.Admin.GameLiveIndexTest do
 
       html = render(lv)
       assert html =~ "No pudimos traer los datos BGG de #184267"
+      assert html =~ "pk-admin-snackbar--error"
       assert html =~ "Editar"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "Juego #184267 agregado"
     end
 

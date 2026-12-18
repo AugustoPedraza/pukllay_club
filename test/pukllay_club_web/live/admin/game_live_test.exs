@@ -424,6 +424,55 @@ defmodule PukllayClubWeb.Admin.GameLiveTest do
       refute html =~ "⌄"
     end
 
+    test "the ficha follows the public page: cover, facts under it, then the sheet", %{conn: conn} do
+      game = game_fixture(%{name: "Catán", description: "Una descripción de prueba."})
+
+      {:ok, _lv, html} = live(conn, ~p"/admin/juegos/#{game.id}/editar")
+
+      cover = html |> :binary.match("pk-editor-cover") |> elem(0)
+      capsule = html |> :binary.match("pk-editor-facts-capsule") |> elem(0)
+      sheet = html |> :binary.match("pk-editor-sheet") |> elem(0)
+
+      assert cover < capsule
+      assert capsule < sheet
+      assert html =~ "3-4"
+      assert html =~ "60-90 min"
+      assert html =~ "Sobre este juego"
+      assert html =~ "En el club"
+
+      capsule_html = html |> String.split("pk-editor-facts-capsule", parts: 2) |> List.last()
+      assert capsule_html =~ "pk-editor-pill--editable"
+    end
+
+    test "the description is shown in full, and its edit sheet stays a bottom sheet", %{conn: conn} do
+      description = String.duplicate("Los Forajidos cazan al Sheriff. ", 12)
+      game = game_fixture(%{name: "Bang", description: description})
+
+      {:ok, lv, html} = live(conn, ~p"/admin/juegos/#{game.id}/editar")
+
+      assert html =~ description
+
+      desc_css =
+        "../../../../assets/css/admin/editor.css"
+        |> Path.expand(__DIR__)
+        |> File.read!()
+        |> then(&Regex.replace(~r/\/\*.*?\*\//s, &1, ""))
+
+      text_rule = ~r/\.pk-editor-desc__text\s*\{([^}]*)\}/s |> Regex.run(desc_css) |> Enum.at(1)
+      refute text_rule =~ "line-clamp"
+
+      assert lv |> element("#editor-description-sheet.pk-editor-desc-sheet") |> has_element?()
+      refute lv |> element("#editor-name-sheet.pk-editor-desc-sheet") |> has_element?()
+
+      textarea_rule =
+        ~r/\.pk-editor-desc-sheet \.pk-admin-field__control--textarea\s*\{([^}]*)\}/s
+        |> Regex.run(desc_css)
+        |> Enum.at(1)
+
+      assert textarea_rule =~ "height: 220px"
+      refute desc_css =~ "top: 24px"
+    end
+
     test "renders D-26's order: título Bebas with no label, the five BGG facts, the divider group", %{
       conn: conn
     } do
@@ -881,22 +930,20 @@ defmodule PukllayClubWeb.Admin.GameLiveTest do
       shelf = shelf_fixture(%{name: "Estante Lleno"})
       other = copy_fixture(%{game_id: game_fixture(%{name: "Otro"}).id, shelf_id: shelf.id, position: 0})
       game = game_fixture()
-      copy_fixture(%{game_id: game.id})
+      incoming = copy_fixture(%{game_id: game.id})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/juegos/#{game.id}/editar")
       render_click(lv, "edit-field", %{"field" => "shelf_id"})
-      html = lv |> element("#donde-va-shelf-#{shelf.id}") |> render_click()
-      assert html =~ "pk-donde-va-slot"
 
       html = render_click(lv, "donde-va-commit", %{"index" => "not-a-number"})
-      assert html =~ "pk-donde-va-slot"
+      assert html =~ "¿Dónde va?"
 
-      # Nothing committed — the sheet is still open, and the LiveView
-      # keeps working after the bad payload.
-      render_click(lv, "donde-va-commit", %{"index" => "0"})
+      # Nothing committed — the sheet is still the estante list, and picking
+      # one afterwards still places the copy at the end.
+      lv |> element("#donde-va-shelf-#{shelf.id}") |> render_click()
 
       positions = shelf.id |> Shelves.copies_on_shelf() |> Enum.map(& &1.id)
-      assert other.id in positions
+      assert positions == [other.id, incoming.id]
     end
 
     test "the ESTANTE block renders with the --val tint and pencil, matching the other editable blocks", %{

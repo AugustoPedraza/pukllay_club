@@ -2690,6 +2690,12 @@ async function measureJuegosSectionPinned(client, sectionSelector) {
 
       const pinnedHRaw = getComputedStyle(document.querySelector('.pk-admin-juegos')).getPropertyValue('--pk-juegos-pinned-h');
       const pinnedH = parseFloat(pinnedHRaw) || 60;
+      // The captions now sit below BOTH sticky layers: the admin header
+      // (--pk-header-h, published on :root by .CatalogNav) and the pinned
+      // search row. Measure both from the same frame as the geometry below.
+      const headerHRaw = getComputedStyle(document.documentElement).getPropertyValue('--pk-header-h');
+      const headerH = parseFloat(headerHRaw) || 0;
+      const stickyTop = headerH + pinnedH;
 
       // Ink-to-ink air ratio is a RESTING-layout property (D-13's 27px-
       // above/9px-below anatomy is about normal document flow, not the
@@ -2764,7 +2770,7 @@ async function measureJuegosSectionPinned(client, sectionSelector) {
       // Phase 1: walk incrementally to roughly 250px past the section's
       // own natural top (the same overshoot the old single-jump target
       // used, now reached via real steps instead of one paint).
-      const phase1Target = naturalTop - pinnedH + 250;
+      const phase1Target = naturalTop - stickyTop + 250;
       await scrollStep(phase1Target, 45);
 
       // Phase 2: creep the rest of the way in <=45px steps until the wrap
@@ -2907,36 +2913,18 @@ async function measureJuegosSectionPinned(client, sectionSelector) {
       });
       const offendingYs = sweep.filter((s) => s.insideRow);
 
-      // ---- UP state: the scroll-up differential control, same session,
-      // same section. Scroll back up in REAL increments (never a jump)
-      // until the hide attribute is gone, wait for the row's transform
-      // transition to settle, then measure. ----
-      function transformIsIdentity(transformStr) {
-        if (!transformStr || transformStr === 'none') return true;
-        try {
-          const m = new DOMMatrixReadOnly(transformStr);
-          return Math.abs(m.m41) < 0.5 && Math.abs(m.m42) < 0.5;
-        } catch (e) {
-          return false;
-        }
-      }
-
+      // ---- UP state: scroll back up a few real increments, staying
+      // clear of the 140px near-top zone where the search row is allowed
+      // to return. The row must stay hidden; the caption stays under the
+      // header. Revealing the row here is the slide that covered it. ----
       let upTries = 0;
-      let searchHiddenNow = searchWrap ? searchWrap.hasAttribute('data-pinned-hidden') : null;
-      while (searchHiddenNow && upTries < 20) {
-        const nextY = Math.max(0, window.scrollY - 45);
+      while (upTries < 4 && window.scrollY > 220) {
+        const nextY = Math.max(220, window.scrollY - 45);
         if (nextY === window.scrollY) break;
         window.scrollTo(0, nextY);
         await new Promise((r) => requestAnimationFrame(r));
         await new Promise((r) => setTimeout(r, 80));
-        searchHiddenNow = searchWrap ? searchWrap.hasAttribute('data-pinned-hidden') : null;
         upTries++;
-      }
-      let settleTries = 0;
-      while (searchWrap && settleTries < 30) {
-        if (transformIsIdentity(getComputedStyle(searchWrap).transform)) break;
-        await new Promise((r) => setTimeout(r, 30));
-        settleTries++;
       }
 
       const stillPinned = wrap.getAttribute('data-pinned') === 'true';
@@ -2957,7 +2945,7 @@ async function measureJuegosSectionPinned(client, sectionSelector) {
       const bandSearchGapUp = searchRectUp ? Math.round((bandTopUp - searchRectUp.bottom) * 10) / 10 : null;
 
       return JSON.stringify({
-        pinned, pinnedH,
+        pinned, pinnedH, headerH, stickyTop,
         hasRowAbove: hasRowAboveForInk, airAbove, airBelow, airRatio,
         down: {
           searchHidden: searchHiddenDown,
@@ -3158,18 +3146,17 @@ async function checkJuegosListGeometry({ client, baseUrl }) {
       }
     }
 
-    // Test 1 (G-01.8.3-2c): the pinned caption band's painted edges must
-    // equal the row's own content edges. FAILS today: 16 against 32, both
-    // edges, all three widths (the band is anchored to the header's
-    // padding-box edge, bypassing the 16px `<main>` already adds).
+    // Test 1: the painted band reaches BOTH viewport edges when it pins —
+    // no white strips at either side. The caption ink stays on the row keel
+    // (its own test above); only the band's paint is full-bleed.
     if (bandLeft == null || bandRightInset == null) {
       fail(`juegos keel @ ${width}px: band ::before geometry could not be measured`)
     } else {
-      if (Math.abs(bandLeft - row.left) > 0.5) {
-        fail(`juegos keel @ ${width}px band-vs-row left: band=${bandLeft}px row=${row.left}px, expected within 0.5px`)
+      if (Math.abs(bandLeft) > 0.5) {
+        fail(`juegos keel @ ${width}px band left edge: band=${bandLeft}px, expected 0px (full viewport)`)
       }
-      if (Math.abs(bandRightInset - row.right) > 0.5) {
-        fail(`juegos keel @ ${width}px band-vs-row right inset: band=${bandRightInset}px row=${row.right}px, expected within 0.5px`)
+      if (Math.abs(bandRightInset) > 0.5) {
+        fail(`juegos keel @ ${width}px band right inset: band=${bandRightInset}px, expected 0px (full viewport)`)
       }
     }
 
@@ -3259,22 +3246,23 @@ async function checkJuegosListGeometry({ client, baseUrl }) {
   // above the band (the elementFromPoint sweep). Test 4: the band stays
   // flush to the row's own bottom in BOTH states — the pre-existing
   // adjacency assertion, restated against the wrap's measured bottom
-  // instead of a constant. Test 5: the scroll-up differential control —
-  // proves the offset now tracks the row rather than having simply moved
-  // to a different constant.
+  // instead of a constant. Test 5: scrolling up, still away from the top,
+  // leaves the search row hidden and the caption under the header.
   const checkPinnedOffset = (label, result) => {
     if (!result.down) {
       fail(`juegos ${label} pinned-offset: down-state measurement missing`)
       return
     }
-    const { down, up, pinnedH } = result
+    const { down, up, pinnedH, headerH } = result
 
     if (down.searchHidden !== true) {
       fail(`juegos ${label} pinned-offset test1: search row is NOT hidden in the DOWN state (searchHidden=${down.searchHidden})`)
     }
 
-    if (down.bandTop == null || down.bandTop > 0.5) {
-      fail(`juegos ${label} pinned-offset test2: band top=${down.bandTop}px in the DOWN state, expected at or below 0.5px`)
+    // DOWN: the search row is hidden, so --pk-juegos-pinned-h is 0 and the
+    // caption sticks immediately below the header (not at viewport top).
+    if (headerH == null || down.bandTop == null || Math.abs(down.bandTop - headerH) > 0.5) {
+      fail(`juegos ${label} pinned-offset test2: band top=${down.bandTop}px in the DOWN state, expected within ±0.5px of the sticky header height (${headerH}px)`)
     }
 
     if (down.offendingYs && down.offendingYs.length > 0) {
@@ -3292,23 +3280,18 @@ async function checkJuegosListGeometry({ client, baseUrl }) {
     if (!up) {
       fail(`juegos ${label} pinned-offset test5: UP-state measurement missing`)
     } else {
-      if (up.searchHidden !== false) {
-        fail(`juegos ${label} pinned-offset test5: search row still hidden after scrolling up (searchHidden=${up.searchHidden})`)
+      if (up.searchHidden !== true) {
+        fail(`juegos ${label} pinned-offset test5: search row came back while scrolling up (searchHidden=${up.searchHidden})`)
       }
-      if (!up.searchRect || Math.abs(up.searchRect.top - 0) > 0.5) {
-        fail(`juegos ${label} pinned-offset test5: UP wrap rect top=${up.searchRect ? up.searchRect.top : null}px, expected within ±0.5px of 0`)
-      }
-      if (!up.searchRect || pinnedH == null || Math.abs(up.searchRect.bottom - pinnedH) > 0.5) {
-        fail(`juegos ${label} pinned-offset test5: UP wrap rect bottom=${up.searchRect ? up.searchRect.bottom : null}px, expected within ±0.5px of its own measured height (${pinnedH}px)`)
-      }
-      if (up.bandTop == null || !up.searchRect || Math.abs(up.bandTop - up.searchRect.bottom) > 0.5) {
-        fail(`juegos ${label} pinned-offset test5: UP band top=${up.bandTop}px does not equal wrap bottom=${up.searchRect ? up.searchRect.bottom : null}px within ±0.5px`)
+      if (headerH == null || up.bandTop == null || Math.abs(up.bandTop - headerH) > 0.5) {
+        fail(`juegos ${label} pinned-offset test5: UP band top=${up.bandTop}px, expected within ±0.5px of the sticky header height (${headerH}px)`)
       }
     }
 
     log(
-      `juegos ${label} pinned-offset: DOWN bandTop=${down.bandTop} searchHidden=${down.searchHidden} offendingYs=${down.offendingYs ? down.offendingYs.length : "n/a"}; ` +
-        `UP bandTop=${up ? up.bandTop : null} searchHidden=${up ? up.searchHidden : null} searchRect=${up ? JSON.stringify(up.searchRect) : null} pinnedH=${pinnedH}`,
+      `juegos ${label} pinned-offset: headerH=${headerH} pinnedH=${pinnedH}; ` +
+        `DOWN bandTop=${down.bandTop} searchHidden=${down.searchHidden} offendingYs=${down.offendingYs ? down.offendingYs.length : "n/a"}; ` +
+        `UP bandTop=${up ? up.bandTop : null} searchHidden=${up ? up.searchHidden : null} searchRect=${up ? JSON.stringify(up.searchRect) : null}`,
     )
   }
 
@@ -3352,13 +3335,13 @@ async function checkJuegosListGeometry({ client, baseUrl }) {
     checkPinnedOffset("later-section (Juegos del club)", later)
     checkBandOverhang("later-section (Juegos del club)", later)
 
-    // Plan 01.8.3-08 [G-01.8.3-2c]: repeat Test 1 (band-vs-row) and Test 2
+    // Repeat Test 1 (band reaches both viewport edges) and Test 2
     // (divider-vs-row) from the resting-state loop above, but now with the
     // section REALLY pinned (the incremental real scroll
     // measureJuegosSectionPinned already performed to reach this branch) —
-    // the diagnosis proved horizontal geometry is scroll-state independent,
-    // so a divergence between the resting and pinned readings is itself a
-    // finding, never a synthetic class poke.
+    // horizontal geometry is scroll-state independent, so a divergence
+    // between the resting and pinned readings is itself a finding, never a
+    // synthetic class poke.
     if (!later.down.rowContentPinned) {
       fail("juegos pinned band/divider: could not measure the pinned section's own row content edges")
     } else {
@@ -3368,13 +3351,13 @@ async function checkJuegosListGeometry({ client, baseUrl }) {
           `row left=${later.down.rowContentPinned.left} right=${later.down.rowContentPinned.right}`,
       )
       if (later.down.bandLeftPinned == null || later.down.bandRightInsetPinned == null) {
-        fail("juegos pinned band-vs-row: band ::before geometry could not be measured while pinned")
+        fail("juegos pinned band: band ::before geometry could not be measured while pinned")
       } else {
-        if (Math.abs(later.down.bandLeftPinned - later.down.rowContentPinned.left) > 0.5) {
-          fail(`juegos pinned band-vs-row left: band=${later.down.bandLeftPinned}px row=${later.down.rowContentPinned.left}px, expected within 0.5px`)
+        if (Math.abs(later.down.bandLeftPinned) > 0.5) {
+          fail(`juegos pinned band left edge: band=${later.down.bandLeftPinned}px, expected 0px (full viewport)`)
         }
-        if (Math.abs(later.down.bandRightInsetPinned - later.down.rowContentPinned.right) > 0.5) {
-          fail(`juegos pinned band-vs-row right inset: band=${later.down.bandRightInsetPinned}px row=${later.down.rowContentPinned.right}px, expected within 0.5px`)
+        if (Math.abs(later.down.bandRightInsetPinned) > 0.5) {
+          fail(`juegos pinned band right inset: band=${later.down.bandRightInsetPinned}px, expected 0px (full viewport)`)
         }
       }
       if (later.down.dividerRightInsetPinned == null) {

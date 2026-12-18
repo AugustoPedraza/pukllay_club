@@ -17,11 +17,15 @@ defmodule PukllayClubWeb.AdminPinnedBandTest do
   use ExUnit.Case, async: true
 
   @juegos_css_path Path.expand("../../assets/css/admin/juegos.css", __DIR__)
+  @admin_list_js_path Path.expand("../../assets/js/hooks/admin_list.js", __DIR__)
 
+  @search_wrap_selector ".pk-admin-juegos-search-wrap"
+  @section_wrap_selector ".pk-admin-juegos-section-heading-wrap"
   @base_header_selector ".pk-admin-juegos-section-header"
   @pinned_header_selector ".pk-admin-juegos-section-heading-wrap[data-pinned=\"true\"] .pk-admin-juegos-section-header"
 
   defp juegos_source, do: File.read!(@juegos_css_path)
+  defp admin_list_source, do: File.read!(@admin_list_js_path)
 
   # Copied verbatim from admin_tokens_test.exs — see that file's own comment
   # for why a non-greedy, dot-matches-newline span strip is required here
@@ -232,5 +236,80 @@ defmodule PukllayClubWeb.AdminPinnedBandTest do
                     "--cap-box (#{cap_box}px) + 2 * --bandp (#{bandp}px, as DECLARED in " <>
                       "juegos.css) does not resolve to 44px — the pinned band's own height " <>
                       "invariant (D-15, 01.8.3-05) no longer holds."
+  end
+
+  test "the pinned band spans the full viewport, edge to edge" do
+    src = strip_comments(juegos_source())
+    body = rule_body(src, ".pk-admin-juegos-section-header::before")
+
+    assert body, "Expected a `::before` rule for the pinned section band in juegos.css."
+
+    for edge <- ["left", "right"] do
+      value = declared_value(body, edge)
+
+      assert value == "calc(50% - 50vw)",
+             "The band's `#{edge}` is `#{value}`, not `calc(50% - 50vw)`. An edge tied to " <>
+               "<main>'s keel leaves a white strip on that side when the band pins on scroll."
+    end
+  end
+
+  # The admin header became sticky (layouts.ex admin_chrome), so the old
+  # viewport-top offsets now land UNDER it. Both sticky layers must read the
+  # header's published height instead: search row at `header`, captions at
+  # `header + row`. Without this pair, scrolling a long list hides the
+  # "Borradores" / "Juegos del club" captions behind the header.
+  test "the pinned search row sticks below the sticky header, not at the viewport top" do
+    src = strip_comments(juegos_source())
+    body = rule_body(src, @search_wrap_selector)
+
+    assert body, "Expected a `#{@search_wrap_selector}` rule in juegos.css."
+
+    assert declared_value(body, "top") == "var(--pk-header-h, 0px)",
+           "The search row's sticky `top` must be the header's published height " <>
+             "(`var(--pk-header-h, 0px)`), got `#{declared_value(body, "top")}`. A bare `0` " <>
+             "pins it behind the now-sticky admin header."
+  end
+
+  test "section captions stick below the header and the pinned search row" do
+    src = strip_comments(juegos_source())
+    body = rule_body(src, @section_wrap_selector)
+
+    assert body, "Expected a `#{@section_wrap_selector}` rule in juegos.css."
+
+    assert declared_value(body, "top") ==
+             "calc(var(--pk-header-h, 0px) + var(--pk-juegos-pinned-h))",
+           "The caption's sticky `top` must reserve BOTH the header and the effective " <>
+             "pinned search-row height, got `#{declared_value(body, "top")}`. Reserving only " <>
+             "the row leaves the caption hidden behind the sticky header on scroll."
+  end
+
+  # Scrolling up used to clear `data-pinned-hidden`, which slid the search
+  # row down over the sticky caption. The row may come back in exactly one
+  # place: the top of the page, or while its field is focused.
+  test "scrolling up does not bring the search row back over the sticky caption" do
+    js =
+      admin_list_source()
+      |> String.split("\n")
+      |> Enum.reject(&(String.trim(&1) =~ ~r{^//}))
+      |> Enum.join("\n")
+
+    reveals = Regex.scan(~r/removeAttribute\("data-pinned-hidden"\)/, js)
+
+    assert length(reveals) == 1,
+           "admin_list.js reveals the search row #{length(reveals)} times. " <>
+             "The only reveal is at the top of the page or while the field is focused. " <>
+             "A second reveal on scroll-up slides the bar over the sticky caption."
+  end
+
+  test "the pin observer's threshold includes the sticky header height" do
+    js = admin_list_source()
+
+    assert js =~ ~r/getComputedStyle\(document\.documentElement\)\.getPropertyValue\("--pk-header-h"\)/,
+           "admin_list.js must read the header's published height; a threshold built only " <>
+             "from the search row flips `data-pinned` a whole header-height too early."
+
+    assert js =~ ~r/const threshold\s*=\s*headerOffset\s*\+\s*\(this\.effectivePinnedPx/,
+           "The pin threshold must add `headerOffset` to the effective search-row height so " <>
+             "the band paints exactly when the caption reaches its new sticky offset."
   end
 end

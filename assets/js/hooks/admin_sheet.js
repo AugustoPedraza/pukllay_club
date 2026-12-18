@@ -1,3 +1,5 @@
+import {replayAdminEnter} from "./admin_enter"
+
 // AdminSheet — the D-19e/D-19f interaction layer shared by AdminComponents'
 // `sheet/1` and `dialog/1` (plan 01.8.2-08). Named `admin_sheet.js` (not
 // `.hooks/`-colocated like `CarouselRow`'s `.CarouselScroll`) because both
@@ -76,6 +78,88 @@ function acquireOverlayLock() {
 // legitimate open without doing the first-acquire work). Only when the
 // count reaches zero does it actually unlock: remove the class, remove the
 // custom property, and restore the document to the saved offset.
+const sheetMotion = "var(--duration-slow) var(--ease-standard)"
+
+// Slide a sheet panel off the bottom and fade its scrim. Resolves on
+// transitionend, or after 400ms if the panel was already off-screen and
+// the event never fires. A dialog keeps its centred transform and only
+// drops a few pixels while it fades — slideDialogOut, just above.
+function slideDialogOut(panel, scrim) {
+  return new Promise((resolve) => {
+    if (!panel) {
+      resolve()
+      return
+    }
+
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      panel.removeEventListener("transitionend", onEnd)
+      resolve()
+    }
+    const onEnd = (event) => {
+      if (event.target === panel && event.propertyName === "opacity") finish()
+    }
+
+    panel.addEventListener("transitionend", onEnd)
+    panel.style.animation = "none"
+    panel.style.transform = "translate(-50%, -50%)"
+    panel.style.transition = `transform ${sheetMotion}, opacity ${sheetMotion}`
+    void panel.offsetWidth
+    panel.style.transform = "translate(-50%, calc(-50% + 8px))"
+    panel.style.opacity = "0"
+
+    if (scrim) {
+      scrim.style.transition = `opacity ${sheetMotion}`
+      scrim.style.opacity = "0"
+    }
+
+    window.setTimeout(finish, 400)
+  })
+}
+
+function slideSheetOut(panel, scrim) {
+  return new Promise((resolve) => {
+    if (!panel) {
+      resolve()
+      return
+    }
+
+    let settled = false
+
+    const finish = () => {
+      if (settled) return
+      settled = true
+      panel.removeEventListener("transitionend", onEnd)
+      resolve()
+    }
+
+    const onEnd = (event) => {
+      if (event.target === panel && event.propertyName === "transform") finish()
+    }
+
+    panel.addEventListener("transitionend", onEnd)
+    const current = getComputedStyle(panel).transform
+    const modal = window.matchMedia("(min-width: 48rem)").matches
+    panel.style.animation = "none"
+    panel.style.transform = current === "none" ? "translateY(0)" : current
+    panel.style.transition = modal
+      ? `transform ${sheetMotion}, opacity ${sheetMotion}`
+      : `transform ${sheetMotion}`
+    void panel.offsetWidth
+    panel.style.transform = modal ? "translateY(8px)" : "translateY(100%)"
+    if (modal) panel.style.opacity = "0"
+
+    if (scrim) {
+      scrim.style.transition = `opacity ${sheetMotion}`
+      scrim.style.opacity = "0"
+    }
+
+    window.setTimeout(finish, 400)
+  })
+}
+
 function releaseOverlayLock() {
   if (overlayLockCount === 0) return
   overlayLockCount--
@@ -132,6 +216,43 @@ export default {
     this.isOpen = () => getComputedStyle(this.el).display !== "none"
 
     this.lastFocused = null
+    this.keyboardArmed = false
+    // Sketch 065 K3: the layout viewport stays full height when the soft
+    // keyboard opens (iOS), so a `bottom: 0` sheet ends up underneath it.
+    // The uncovered strip is `innerHeight - visualViewport.offsetTop -
+    // visualViewport.height`. Anything shorter than 150px is the browser
+    // chrome showing or hiding, not a keyboard, and must not lift the sheet.
+    // Published on the panel itself — a centred dialog is not a bottom
+    // sheet and bails out before writing the property. Cleared on close so
+    // the next open starts on the screen edge.
+    this.syncKeyboardInset = () => {
+      if (this.isDialog || !this.panel) return
+      const vv = window.visualViewport
+      if (!vv) return
+      const covered = window.innerHeight - vv.offsetTop - vv.height
+      const inset = covered >= 150 ? Math.round(covered) : 0
+      if (inset === 0) {
+        this.panel.style.removeProperty("--pk-keyboard-inset")
+      } else {
+        this.panel.style.setProperty("--pk-keyboard-inset", `${inset}px`)
+      }
+    }
+    this.onVisualViewport = () => this.syncKeyboardInset()
+    this.armKeyboard = () => {
+      if (this.isDialog || this.keyboardArmed || !window.visualViewport) return
+      this.keyboardArmed = true
+      window.visualViewport.addEventListener("resize", this.onVisualViewport)
+      window.visualViewport.addEventListener("scroll", this.onVisualViewport)
+      this.syncKeyboardInset()
+    }
+    this.disarmKeyboard = () => {
+      if (this.keyboardArmed && window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", this.onVisualViewport)
+        window.visualViewport.removeEventListener("scroll", this.onVisualViewport)
+      }
+      this.keyboardArmed = false
+      this.panel?.style.removeProperty("--pk-keyboard-inset")
+    }
     // G-01.8.3-4a: per-instance flag so THIS instance's own acquire/release
     // pair can never fire twice (a double `onClose`, or an `onClose`
     // followed by a `destroyed()` release for an already-released
@@ -185,6 +306,8 @@ export default {
 
       this.onPointerDown = (e) => {
         if (!this.isOpen()) return
+        // A centered modal is dismissed with the ✕ or the scrim, not a drag.
+        if (window.matchMedia("(min-width: 48rem)").matches) return
         this.dragStartY = e.clientY
         this.dragDelta = 0
         this.panel.style.transition = "none"
@@ -198,12 +321,15 @@ export default {
       this.onPointerUp = () => {
         if (this.dragStartY === null) return
         const threshold = this.panel.getBoundingClientRect().height * 0.25
-        this.panel.style.transition = ""
-        this.panel.style.transform = ""
         const dragged = this.dragDelta
         this.dragStartY = null
         this.dragDelta = 0
-        if (dragged > threshold) this.requestClose()
+        if (dragged > threshold) {
+          this.requestClose()
+        } else {
+          this.panel.style.transition = ""
+          this.panel.style.transform = ""
+        }
       }
 
       dragHandle.addEventListener("pointerdown", this.onPointerDown)
@@ -221,7 +347,57 @@ export default {
     this.focusableSelector =
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+    this.exitPlayed = false
+
+    // A close click (✕, scrim) slides the panel away and only then reaches
+    // LiveView, so the sheet is not removed mid-travel. The replayed click
+    // must not be captured again.
+    if (this.isDialog && this.panel) {
+      this.onCloseClick = (event) => {
+        if (this.replaying || this.exitPlayed) return
+        if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return
+        const closer = event.target.closest("[data-pk-dialog-cancel], [data-pk-sheet-scrim]")
+        if (!closer || !this.el.contains(closer)) return
+        event.preventDefault()
+        event.stopPropagation()
+        this.exitPlayed = true
+        slideDialogOut(this.panel, this.scrim).then(() => {
+          this.replaying = true
+          closer.click()
+          this.replaying = false
+        })
+      }
+      this.el.addEventListener("click", this.onCloseClick, true)
+    }
+
+    if (!this.isDialog && this.panel) {
+      this.onCloseClick = (event) => {
+        if (this.replaying || this.exitPlayed) return
+        const closer = event.target.closest("[data-pk-sheet-close], [data-pk-sheet-scrim]")
+        if (!closer || !this.el.contains(closer)) return
+        event.preventDefault()
+        event.stopPropagation()
+        this.exitPlayed = true
+        slideSheetOut(this.panel, this.scrim).then(() => {
+          this.replaying = true
+          closer.click()
+          this.replaying = false
+        })
+      }
+      this.el.addEventListener("click", this.onCloseClick, true)
+    }
+
     this.onOpen = () => {
+      this.exitPlayed = false
+      this.panel?.style.removeProperty("animation")
+      this.panel?.style.removeProperty("transform")
+      this.panel?.style.removeProperty("transition")
+      this.panel?.style.removeProperty("opacity")
+      this.scrim?.style.removeProperty("animation")
+      this.scrim?.style.removeProperty("opacity")
+      this.scrim?.style.removeProperty("transition")
+      replayAdminEnter(this.panel)
+      replayAdminEnter(this.scrim)
       // G-01.8.3-4a: acquire the document scroll lock. Guarded on
       // `overlayLockHeld` so a MutationObserver firing `onOpen` twice for
       // the same open (should not happen, but this instance's own flag is
@@ -230,6 +406,9 @@ export default {
         acquireOverlayLock()
         this.overlayLockHeld = true
       }
+      // Arm before the initial focus, so the keyboard animation that follows
+      // a sheet's autofocused field is already being tracked.
+      this.armKeyboard()
       this.lastFocused = document.activeElement
       // Plan 01.8.4-01 (ADD-02): a sheet whose first job is a search field
       // opts in with `data-pk-sheet-autofocus` on that field, and it is
@@ -283,6 +462,7 @@ export default {
     // the exact interleaving window (a later `onOpen` running before the
     // deferred restore) this guard exists to close.
     this.onClose = () => {
+      this.disarmKeyboard()
       // G-01.8.3-4a: release the document scroll lock. Guarded on
       // `overlayLockHeld` so a double `onClose` (this instance's own flag,
       // same shape as `wasOpen`'s guard against a double focus-return)
@@ -324,10 +504,32 @@ export default {
     this.observer = new MutationObserver(() => {
       const openNow = this.isOpen()
       if (openNow && !this.wasOpen) this.onOpen()
-      if (!openNow && this.wasOpen) this.onClose()
+      if (!openNow && this.wasOpen) {
+        this.onClose()
+        if (!this.exitPlayed && !this.isDialog) this.ghostExit()
+      }
       this.wasOpen = openNow
     })
     this.observer.observe(this.el, {attributes: true, attributeFilter: ["class"]})
+
+    // A close that is not a click on ✕ or the scrim (Guardar, picking a
+    // row) removes the sheet in the same patch. The ghost is the panel
+    // the user was looking at, slid off after the real node is gone.
+    this.ghostExit = () => {
+      if (this.exitPlayed || this.isDialog || !this.panel) return
+      this.exitPlayed = true
+      const ghost = this.el.cloneNode(true)
+      ghost.removeAttribute("id")
+      ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"))
+      ghost.classList.remove("pk-admin-overlay--open")
+      ghost.style.display = "block"
+      ghost.style.pointerEvents = "none"
+      ghost.setAttribute("aria-hidden", "true")
+      document.body.appendChild(ghost)
+      const panel = ghost.querySelector("[data-pk-sheet-panel]")
+      const scrim = ghost.querySelector("[data-pk-sheet-scrim]")
+      slideSheetOut(panel, scrim).then(() => ghost.remove())
+    }
   },
 
   destroyed() {
@@ -347,7 +549,10 @@ export default {
     // `wasOpen` so a genuinely-already-closed (stay-mounted) element being
     // destroyed later — its own class-based close already ran `onClose()`
     // and flipped `wasOpen` to `false` — never double-fires focus-return.
-    if (this.wasOpen) this.onClose()
+    if (this.wasOpen) {
+      if (!this.exitPlayed && !this.isDialog) this.ghostExit?.()
+      this.onClose()
+    }
     // G-01.8.3-4a: a DEFENSIVE release, independent of `wasOpen` above —
     // `layouts.ex:1619`'s own precedent for exactly this failure mode (its
     // comment: "a LiveView teardown mid-open must never leave the page
@@ -361,8 +566,10 @@ export default {
       releaseOverlayLock()
       this.overlayLockHeld = false
     }
+    this.disarmKeyboard?.()
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("keydown", this.onKeydownTrap)
+    this.el.removeEventListener("click", this.onCloseClick, true)
     this.scrim?.removeEventListener("click", this.onScrimClick)
     this.observer?.disconnect()
     const dragHandle = this.dragHandle

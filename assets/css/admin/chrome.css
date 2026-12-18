@@ -103,15 +103,20 @@
    on which page it happens to sit under.
    ============================================================ */
 
-/* Declared ONCE — this bar's own `min-height`, `AdminComponents.snackbar`'s
-   bottom offset (components.css:623, already written against this exact
-   property with a 0px fallback) and `.pk-admin-has-tab-bar` below all
-   `calc()` off this SAME custom property, mirroring `--pk-save-bar-h`'s
-   single-source pattern (D-28, components.css:665-667) — never two
-   independently drifting pixel figures. BENCHMARK's measured 67px, taken
-   verbatim. */
+/* Declared ONCE — the bar's own height, `.pk-admin-has-tab-bar`'s body
+   clearance and `AdminComponents.snackbar`'s bottom offset all read this
+   SAME token, mirroring `--pk-save-bar-h`'s single-source pattern (D-28,
+   components.css:665-667) — never two independently drifting figures.
+   BENCHMARK's measured 67px is the BASE, taken verbatim.
+
+   A notched phone adds `env(safe-area-inset-bottom)` below the bar; that
+   band is REAL bar height and must be reserved too, or the last row and
+   the snackbar sit underneath it. `--pk-tab-bar-total-h` is the one
+   effective height every consumer uses. */
 :root {
   --pk-tab-bar-h: 67px;
+  --pk-tab-bar-inset: env(safe-area-inset-bottom, 0px);
+  --pk-tab-bar-total-h: calc(var(--pk-tab-bar-h) + var(--pk-tab-bar-inset));
 }
 
 .pk-admin-tab-bar {
@@ -122,7 +127,8 @@
   z-index: 70;
   display: flex;
   min-height: var(--pk-tab-bar-h);
-  padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+  height: var(--pk-tab-bar-total-h);
+  padding: 4px 4px max(4px, var(--pk-tab-bar-inset));
   box-sizing: border-box;
   background: var(--color-base-100);
   border-top: 1px solid var(--stroke);
@@ -215,13 +221,14 @@
   text-align: center;
 }
 
-/* Body clearance: the ONLY consumer of --pk-tab-bar-h outside the bar
-   itself and the snackbar (which already reads it via its own 0px
-   fallback). Applied by whichever page needs its last block cleared of
-   the fixed bar — mirrors `.pk-admin-has-save-bar`'s identical role for
-   `--pk-save-bar-h` (components.css:724-726). */
+/* Body clearance: the ONLY consumer of --pk-tab-bar-total-h outside the
+   bar itself and the snackbar. Applied by whichever page needs its last
+   block cleared of the fixed bar — mirrors `.pk-admin-has-save-bar`'s
+   identical role for `--pk-save-bar-h` (components.css:724-726). Using the
+   TOTAL height (base + safe area) is the point: on a notched phone the
+   bottom inset is painted bar, not free space. */
 .pk-admin-has-tab-bar {
-  padding-bottom: calc(var(--pk-tab-bar-h) + 0px);
+  padding-bottom: var(--pk-tab-bar-total-h);
 }
 
 /* Retires `.pk-nav-admin` (the header gear link to /admin, app.css:3042)
@@ -238,5 +245,169 @@
    pk-nav-admin substring assertions this markup change would otherwise
    have to rewrite. */
 .pk-nav-inner .pk-nav-admin {
+  display: none;
+}
+
+/* Desktop admin. The phone bar stays the base rule above. From 48rem the
+   same five destinations become a side column, and the page content sits
+   in a reading width instead of stretching across the monitor. Public
+   pages keep the bottom bar: this only matches the admin tab bar. */
+@media (min-width: 48rem) {
+  .pk-admin-tab-bar.pk-admin-tab-bar--app {
+    top: var(--pk-header-h, 4.5rem);
+    right: auto;
+    bottom: 0;
+    width: 220px;
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 12px;
+    border-top: 0;
+    border-right: 1px solid var(--stroke);
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab {
+    flex: 0 0 auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 0 10px;
+    border-radius: 12px;
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab.is-active {
+    background: var(--color-accent);
+  }
+
+  .pk-admin-tab-bar--app .pk-admin-tab.is-active .pk-admin-tab-icon {
+    background: none;
+  }
+
+  body:has(.pk-admin-tab-bar--app) main {
+    padding-left: 244px;
+  }
+
+  .pk-admin-app {
+    max-width: 72rem;
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-admin-app.pk-admin-has-tab-bar {
+    padding-bottom: 24px;
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-admin-snackbar {
+    top: 16px;
+    right: 16px;
+    left: auto;
+  }
+
+  body:has(.pk-admin-tab-bar--app) .pk-estantes-add {
+    bottom: 16px;
+  }
+}
+
+/* Admin navigation. A page, a detail, and the way back all settle the
+   same way: the new screen fades in. A slow reply first covers the old
+   screen with a skeleton. In-page swaps (opening a shelf) animate their
+   own new blocks and skip this one, so the two travels do not stack. */
+.pk-admin-app {
+  position: relative;
+}
+
+.pk-admin-nav-skel {
+  display: none;
+}
+
+.pk-admin-app.is-nav-loading > :not(.pk-admin-nav-skel) {
+  visibility: hidden;
+}
+
+.pk-admin-app.is-nav-loading .pk-admin-nav-skel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.pk-admin-nav-skel__bar {
+  display: block;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+.pk-admin-nav-skel__bar--title {
+  width: 40%;
+  height: 22px;
+}
+
+.pk-admin-nav-skel__bar--short {
+  width: 70%;
+}
+
+@keyframes pk-admin-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pk-admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pk-admin-skel {
+  from {
+    opacity: 0.45;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-admin-app.is-entering {
+    animation: pk-admin-fade var(--duration-base) var(--ease-standard) both;
+  }
+
+  .pk-admin-app.is-nav-loading .pk-admin-nav-skel__bar {
+    animation: pk-admin-skel var(--duration-slow) var(--ease-standard) infinite alternate;
+  }
+}
+
+/* No painted scrollbar anywhere in admin. A classic bar reserves width on
+   the page and on a cover row, so locking the document for a sheet used
+   to drop that width and shift the screen. The bar is gone at every
+   width; the page, the rows, and a sheet's own rows still scroll. */
+html:has(.pk-admin-app),
+html:has(.pk-admin-app) * {
+  scrollbar-width: none;
+}
+
+html:has(.pk-admin-app)::-webkit-scrollbar,
+html:has(.pk-admin-app) *::-webkit-scrollbar {
   display: none;
 }

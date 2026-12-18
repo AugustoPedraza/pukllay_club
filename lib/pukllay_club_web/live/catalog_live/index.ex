@@ -65,6 +65,8 @@ defmodule PukllayClubWeb.CatalogLive.Index do
       # reads or writes this assign — opening/closing the box changes no
       # filter.
       |> assign(:search_expanded, q != "")
+      |> assign(:search_q, q)
+      |> assign(:search_suggestions, if(loading?, do: [], else: Catalog.suggest_published(q)))
       |> assign(:mechanics, [])
       |> assign(:themes, [])
       |> assign(:weight_bands, [])
@@ -160,6 +162,8 @@ defmodule PukllayClubWeb.CatalogLive.Index do
       socket =
         socket
         |> assign(:q, filters.q)
+        |> assign(:search_q, filters.q)
+        |> assign(:search_suggestions, Catalog.suggest_published(filters.q))
         |> assign(:mechanics, filters.mechanics)
         |> assign(:themes, filters.themes)
         |> assign(:weight_bands, filters.weight_bands)
@@ -260,7 +264,25 @@ defmodule PukllayClubWeb.CatalogLive.Index do
 
   @impl true
   def handle_event("search", %{"q" => q}, socket) do
-    {:noreply, socket |> assign(:q, String.slice(q, 0, 100)) |> apply_filters()}
+    q = String.slice(q, 0, 100)
+
+    {:noreply,
+     socket
+     |> assign(:q, q)
+     |> assign(:search_suggestions, Catalog.suggest_published(q))
+     |> apply_filters()}
+  end
+
+  # The header field. Typing fills the suggestion list and nothing else:
+  # the catalog behind it stays on whatever page the member already had.
+  # A game opens only when they tap a row.
+  def handle_event("suggest", %{"q" => q}, socket) do
+    q = String.slice(q, 0, 100)
+
+    {:noreply,
+     socket
+     |> assign(:search_q, q)
+     |> assign(:search_suggestions, Catalog.suggest_published(q))}
   end
 
   # Server-owned search-morph open/close (01.2-11). Neither calls
@@ -271,7 +293,11 @@ defmodule PukllayClubWeb.CatalogLive.Index do
   end
 
   def handle_event("close-search", _params, socket) do
-    {:noreply, assign(socket, :search_expanded, false)}
+    {:noreply,
+     socket
+     |> assign(:search_expanded, false)
+     |> assign(:search_q, "")
+     |> assign(:search_suggestions, [])}
   end
 
   def handle_event("open-filters", _params, socket) do
@@ -319,7 +345,12 @@ defmodule PukllayClubWeb.CatalogLive.Index do
   # reads nothing from the client, re-enters the shared apply_filters/1
   # pipeline every other filter-changing handler uses.
   def handle_event("clear-query", _params, socket) do
-    {:noreply, socket |> assign(:q, "") |> apply_filters()}
+    {:noreply,
+     socket
+     |> assign(:q, "")
+     |> assign(:search_q, "")
+     |> assign(:search_suggestions, [])
+     |> apply_filters()}
   end
 
   # The payload key is `choice`, not `value`: LiveView's client-side
@@ -391,6 +422,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
     socket =
       socket
       |> assign(:q, "")
+      |> assign(:search_suggestions, [])
       |> assign(:mechanics, [])
       |> assign(:themes, [])
       |> assign(:weight_bands, [])
@@ -930,31 +962,22 @@ defmodule PukllayClubWeb.CatalogLive.Index do
         <.link navigate={~p"/quienes-somos"}>Quiénes Somos</.link>
       </:nav_links>
       <:nav_search>
-        <%!-- G-01.2-9 (Task 2): `page_loading: true` opts this specific
-        push into LiveView's own phx:page-loading-start/phx:page-loading-stop
-        window events (the mechanism assets/js/app.js's progress bar already
-        listens to and the results-region .ResultsLoading hook below now
-        also listens to) — the ONLY practical, single in-flight signal for
-        this pipeline, since phx-change="search" alone fires no window
-        event by default (that per-element .phx-change-loading class LiveView
-        adds automatically has no equivalent window-level signal). The plan's
-        own acceptance criteria named this `phx-page-loading`, but no such
-        attribute exists in this pinned phoenix_live_view (1.2.9) — verified
-        via `grep -rln phx-page-loading deps/phoenix_live_view/` returning
-        nothing; `JS.push/2`'s documented `:page_loading` option (js.ex) is
-        the real, correct API and is what is used here and at the two other
-        annotation sites below (Rule 1 fix, see SUMMARY). --%>
+        <%!-- Typing only fills the suggestion list. It does not filter the
+        catalog or leave the page; a game opens when its row is tapped.
+        The filter modal's own field is what still narrows the grid. --%>
         <form
-          phx-change={JS.push("search", page_loading: true)}
           id="catalog-search-form"
           class="pk-nav-search-form"
+          role="search"
+          phx-change="suggest"
+          phx-submit="suggest"
         >
           <.input
             type="text"
             name="q"
-            value={@q}
+            value={@search_q}
             placeholder="¿Qué juego buscas?"
-            phx-debounce="300"
+            phx-debounce="150"
             maxlength="100"
           />
         </form>
@@ -971,7 +994,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
         </button>
       </:nav_search>
       <:nav_menu :if={not @rendered_results}>
-        <Layouts.category_menu rows={index_rows(assigns)} />
+        <Layouts.category_menu rows={index_rows(assigns)} inert={@search_expanded} />
       </:nav_menu>
       <:subnav :if={not @rendered_results}>
         <div class="pk-chip-nav-wrap">
@@ -989,6 +1012,12 @@ defmodule PukllayClubWeb.CatalogLive.Index do
           </nav>
         </div>
       </:subnav>
+      <Layouts.search_suggestions
+        open={@search_expanded}
+        query={@search_q}
+        games={@search_suggestions}
+      />
+
       <div class="pk-page">
         <%!-- quick-260824-eqc: `space-y-6` moved from the outer div to this
         inner one — left on the outer div it would apply to a single child
@@ -1255,6 +1284,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
                 id={id}
                 game={game}
                 from={@from_query}
+                store
               />
               <%!-- Permanent trailing skeleton placeholders, mirroring
               carousel_row.ex's own comment verbatim: non-stream items in a

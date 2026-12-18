@@ -52,10 +52,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
          |> assign(:search_results, [])
          |> assign(:add_error, nil)
          |> assign(:removed, nil)
-         |> assign(:reorder_mode, false)
-         |> assign(:revealed_member_id, nil)
-         |> assign(:reorder_snapshot, nil)
-         |> assign(:undo_snapshot, nil)
+         |> assign(:price_game, nil)
+         |> assign(:price_input, "")
+         |> assign(:price_error, nil)
+         |> assign(:confirm_delete, false)
          |> reload_members()}
 
       _not_an_integer ->
@@ -86,7 +86,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
          |> assign(:section, section)
          |> assign(:page_title, section.name)
          |> assign(:form, to_form(Sections.change_section(section)))
-         |> put_flash(:info, "Fila guardada.")}
+         |> assign(:removed, nil)
+         |> clear_flash()
+         |> put_flash(:success, "Fila guardada.")}
 
       {:error, changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
@@ -103,6 +105,62 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
   end
 
   @impl true
+  def handle_event("open-price", %{"game-id" => id}, socket) do
+    case parse_id(id) do
+      nil ->
+        {:noreply, socket}
+
+      int_id ->
+        case find_price_game(socket, int_id) do
+          nil ->
+            {:noreply, socket}
+
+          game ->
+            {:noreply,
+             socket
+             |> assign(:price_game, game)
+             |> assign(:price_input, price_input(socket, int_id))
+             |> assign(:price_error, nil)}
+        end
+    end
+  end
+
+  def handle_event("close-price", _params, socket) do
+    {:noreply, assign(socket, :price_game, nil)}
+  end
+
+  def handle_event("save-price", %{"game-id" => id, "price" => raw}, socket) do
+    with int_id when not is_nil(int_id) <- parse_id(id),
+         {:ok, price} <- parse_price(raw) do
+      result =
+        if Enum.any?(socket.assigns.members, &(&1.game_id == int_id)) do
+          Sections.update_price(socket.assigns.section, int_id, price)
+        else
+          Sections.add_game(socket.assigns.section, int_id, price)
+        end
+
+      case result do
+        {:ok, _section} ->
+          {:noreply,
+           socket
+           |> assign(:price_game, nil)
+           |> assign(:price_error, nil)
+           |> assign(:q, "")
+           |> assign(:search_results, [])
+           |> reload_members()}
+
+        {:error, :invalid_price} ->
+          {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
+
+        {:error, reason} ->
+          {:noreply, assign(socket, :price_error, add_error_message(reason) || "No se pudo guardar el precio.")}
+      end
+    else
+      _invalid ->
+        {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
+    end
+  end
+
   def handle_event("add-game", %{"game-id" => id}, socket) do
     case Integer.parse(id) do
       {int_id, ""} ->
@@ -111,8 +169,11 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
             {:noreply,
              socket
              |> assign(:add_error, nil)
+             |> assign(:removed, nil)
              |> assign(:q, "")
              |> assign(:search_results, [])
+             |> clear_flash()
+             |> put_flash(:success, "Juego agregado")
              |> reload_members()}
 
           {:error, reason} ->
@@ -162,52 +223,27 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
   end
 
   @impl true
-  def handle_event("move-member-up", %{"game-id" => id}, socket), do: move_member(socket, id, :up)
-
-  @impl true
-  def handle_event("move-member-down", %{"game-id" => id}, socket), do: move_member(socket, id, :down)
-
-  @impl true
-  def handle_event("start-reorder", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:reorder_mode, true)
-     |> assign(:revealed_member_id, nil)
-     |> assign(:reorder_snapshot, Enum.map(socket.assigns.members, & &1.game_id))}
-  end
-
-  @impl true
-  def handle_event("done-reorder", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:reorder_mode, false)
-     |> assign(:revealed_member_id, nil)
-     |> assign(:undo_snapshot, socket.assigns.reorder_snapshot)
-     |> assign(:reorder_snapshot, nil)}
-  end
-
-  @impl true
-  def handle_event("undo-reorder", _params, socket) do
-    case socket.assigns.undo_snapshot do
-      nil ->
-        {:noreply, socket}
-
-      snapshot ->
-        restore_member_order(socket.assigns.section, snapshot)
-        {:noreply, socket |> assign(:undo_snapshot, nil) |> reload_members()}
+  def handle_event("ask-delete-section", _params, socket) do
+    if deletable?(socket.assigns.section) do
+      {:noreply, assign(socket, :confirm_delete, true)}
+    else
+      {:noreply, socket}
     end
   end
 
   @impl true
-  def handle_event("dismiss-reorder-snackbar", _params, socket) do
-    {:noreply, assign(socket, :undo_snapshot, nil)}
+  def handle_event("cancel-delete-section", _params, socket) do
+    {:noreply, assign(socket, :confirm_delete, false)}
   end
 
   @impl true
-  def handle_event("reveal-member", %{"id" => id}, socket) do
-    case parse_id(id) do
-      nil -> {:noreply, socket}
-      int_id -> {:noreply, assign(socket, :revealed_member_id, int_id)}
+  def handle_event("confirm-delete-section", _params, socket) do
+    case Sections.delete_section(socket.assigns.section) do
+      {:ok, _section} ->
+        {:noreply, push_navigate(socket, to: ~p"/admin/secciones")}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, :confirm_delete, false)}
     end
   end
 
@@ -237,41 +273,6 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
 
   defp parse_id(_other), do: nil
 
-  defp move_member(socket, id, direction) do
-    case parse_id(id) do
-      nil ->
-        {:noreply, socket}
-
-      int_id ->
-        {:ok, _section} = Sections.move_game(socket.assigns.section, int_id, direction)
-        {:noreply, reload_members(socket)}
-    end
-  end
-
-  # Restores `section`'s members to `target_ids`' order using ONLY
-  # `Sections.move_game/3`'s existing adjacent-swap primitive (no new
-  # `Sections` function, per this plan's own scope) — the same
-  # selection-sort-by-adjacent-transposition `SectionLive.Index`'s own
-  # `restore_section_order/1` uses for sections.
-  defp restore_member_order(section, target_ids) do
-    Enum.reduce(0..(length(target_ids) - 1), :ok, fn index, :ok ->
-      wanted_id = Enum.at(target_ids, index)
-      bubble_member_to(section, wanted_id, index)
-    end)
-  end
-
-  defp bubble_member_to(section, game_id, target_index) do
-    current_ids = section |> Sections.section_members() |> Enum.map(& &1.game_id)
-    current_index = Enum.find_index(current_ids, &(&1 == game_id))
-
-    if current_index && current_index > target_index do
-      {:ok, _section} = Sections.move_game(section, game_id, :up)
-      bubble_member_to(section, game_id, target_index)
-    else
-      :ok
-    end
-  end
-
   defp search_candidates(socket, q) do
     member_game_ids = Enum.map(socket.assigns.members, & &1.game_id)
 
@@ -279,6 +280,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
     |> Catalog.list_admin_games()
     |> Enum.reject(&(&1.status == :retired or &1.id in member_game_ids))
   end
+
+  defp deletable?(%Section{kind: :manual, featured: false, outlet: false}), do: true
+  defp deletable?(%Section{}), do: false
 
   defp sort_options(:weight_band) do
     [
@@ -294,7 +298,32 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
   defp add_error_message(:featured_full), do: "La sección destacada ya tiene 20 juegos. Quitá uno para agregar otro."
 
   defp add_error_message(:already_member), do: "Ese juego ya está en la sección."
+  defp add_error_message(:price_required), do: "Este juego necesita un precio."
   defp add_error_message(_other), do: nil
+
+  defp find_price_game(socket, id) do
+    Enum.find(socket.assigns.search_results, &(&1.id == id)) ||
+      case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+        %{game: game} -> game
+        nil -> nil
+      end
+  end
+
+  defp price_input(socket, id) do
+    case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+      %{price: price} when is_integer(price) -> Integer.to_string(price)
+      _none -> ""
+    end
+  end
+
+  defp parse_price(raw) when is_binary(raw) do
+    case Integer.parse(String.replace(raw, ~r/[^\d]/, "")) do
+      {price, ""} when price > 0 -> {:ok, price}
+      _invalid -> {:error, :invalid_price}
+    end
+  end
+
+  defp parse_price(_other), do: {:error, :invalid_price}
 
   @impl true
   def render(assigns) do
@@ -308,7 +337,19 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
     >
       <div class="mx-auto w-full max-w-3xl space-y-6">
         <AdminComponents.back_row to={~p"/admin/secciones"} />
-        <h1 class="pk-admin-page-title">{@section.name}</h1>
+        <div class="pk-admin-web-otras-header">
+          <h1 class="pk-admin-page-title">{@section.name}</h1>
+          <button
+            :if={deletable?(@section)}
+            type="button"
+            class="pk-admin-reorder-row__options pk-admin-reorder-row__options--danger"
+            data-pk-pressable="true"
+            aria-label={"Eliminar #{@section.name}"}
+            phx-click="ask-delete-section"
+          >
+            <.icon name="hero-trash" class="size-5" />
+          </button>
+        </div>
 
         <AdminComponents.section_panel>
           <:label>Ajustes</:label>
@@ -352,35 +393,16 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
 
         <div :if={@section.kind == :manual} id="section-members" class="space-y-3">
           <div class="pk-admin-web-otras-header">
-            <AdminComponents.reorder_header
-              :if={@reorder_mode}
-              title="Ordenar juegos"
-              on_done={JS.push("done-reorder")}
-            />
-            <AdminComponents.list_section_label :if={!@reorder_mode}>
+            <AdminComponents.list_section_label>
               Juegos ({length(@members)})
             </AdminComponents.list_section_label>
-            <AdminComponents.action
-              :if={!@reorder_mode and @section.sort == :manual and @members != []}
-              anatomy="a3"
-              role="terciaria"
-              aria-label="Ordenar juegos"
-              phx-click="start-reorder"
-            >
-              <.icon name="hero-arrows-up-down" class="size-5" />
-            </AdminComponents.action>
           </div>
 
-          <p :if={!@reorder_mode and add_error_message(@add_error)} class="pk-admin-web-add-error">
+          <p :if={add_error_message(@add_error)} class="pk-admin-web-add-error">
             {add_error_message(@add_error)}
           </p>
 
-          <form
-            :if={!@reorder_mode}
-            id="section-member-search"
-            phx-change="search"
-            class="pk-admin-web-search"
-          >
+          <form id="section-member-search" phx-change="search" class="pk-admin-web-search">
             <AdminComponents.field
               type="text"
               id="section-member-search-input"
@@ -392,73 +414,101 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
             />
           </form>
 
-          <div
-            :if={!@reorder_mode and @q != ""}
-            id="section-search-results"
-            class="pk-admin-web-search-results"
-          >
+          <div :if={@q != ""} id="section-search-results" class="pk-admin-web-search-results">
             <p :if={@search_results == []} class="pk-admin-empty-note">Sin resultados.</p>
             <AdminComponents.list_row
               :for={game <- @search_results}
               id={"section-search-result-#{game.id}"}
+              cover={game.thumbnail_url}
+              cover_frame
               name={game.name}
-              phx-click="add-game"
+              phx-click={if(@section.outlet, do: "open-price", else: "add-game")}
               phx-value-game-id={game.id}
             />
           </div>
 
-          <div :if={!@reorder_mode}>
-            <div :for={member <- @members} class="pk-admin-web-otras-row">
-              <AdminComponents.list_row
-                id={"section-member-#{member.game_id}"}
-                class="pk-admin-web-otras-row__row"
-                name={member.game.name}
-              >
-                <:trailing>
-                  <AdminComponents.action
-                    anatomy="a2"
-                    role="terciaria"
-                    phx-click="remove-game"
-                    phx-value-game-id={member.game_id}
-                  >
-                    Quitar de la fila
-                  </AdminComponents.action>
-                </:trailing>
-              </AdminComponents.list_row>
-            </div>
-          </div>
-
-          <div :if={@reorder_mode} id="section-members-reorder">
-            <AdminComponents.reorder_row
-              :for={member <- @members}
-              id={"reorder-member-#{member.game_id}"}
-              revealed={@revealed_member_id == member.game_id}
-              on_reveal={JS.push("reveal-member", value: %{"id" => member.game_id})}
-              on_up={JS.push("move-member-up", value: %{"game-id" => member.game_id})}
-              on_down={JS.push("move-member-down", value: %{"game-id" => member.game_id})}
-              up_label={"Subir #{member.game.name}"}
-              down_label={"Bajar #{member.game.name}"}
+          <div :for={member <- @members} class="pk-admin-web-otras-row">
+            <AdminComponents.list_row
+              id={"section-member-#{member.game_id}"}
+              class="pk-admin-web-otras-row__row"
+              cover={member.game.thumbnail_url}
+              cover_frame
+              name={member.game.name}
+              meta={if(@section.outlet && member.price, do: Sections.format_price(member.price))}
             >
-              {member.game.name}
-            </AdminComponents.reorder_row>
+              <:trailing>
+                <button
+                  :if={@section.outlet}
+                  type="button"
+                  class="pk-admin-reorder-row__options"
+                  data-pk-pressable="true"
+                  aria-label={"Precio de #{member.game.name}"}
+                  phx-click="open-price"
+                  phx-value-game-id={member.game_id}
+                >
+                  <.icon name="hero-currency-dollar" class="size-5" />
+                </button>
+                <button
+                  type="button"
+                  class="pk-admin-reorder-row__options pk-admin-reorder-row__options--danger"
+                  data-pk-pressable="true"
+                  aria-label={"Quitar #{member.game.name} de la fila"}
+                  phx-click="remove-game"
+                  phx-value-game-id={member.game_id}
+                >
+                  <.icon name="hero-trash" class="size-5" />
+                </button>
+              </:trailing>
+            </AdminComponents.list_row>
           </div>
         </div>
       </div>
 
-      <AdminComponents.snackbar
-        :if={@removed}
-        id="section-remove-snackbar"
-        message={"«#{@removed.name}» quitado de la fila."}
-        action={%{label: "Deshacer", event: "undo-remove"}}
-        on_close={JS.push("dismiss-remove-snackbar")}
+      <AdminComponents.sheet
+        :if={@price_game}
+        id="outlet-price-sheet"
+        class="pk-admin-niveles-sheet"
+        title="Precio de venta"
+        subtitle={@price_game.name}
+        open
+        on_close={JS.push("close-price")}
+      >
+        <form id="outlet-price-form" phx-submit="save-price" class="pk-admin-stacked-form">
+          <input type="hidden" name="game-id" value={@price_game.id} />
+          <AdminComponents.field
+            type="text"
+            id="outlet-price-input"
+            name="price"
+            value={@price_input}
+            label="Precio"
+            placeholder="15000"
+            data-pk-sheet-autofocus
+          />
+          <p :if={@price_error} class="pk-admin-web-add-error">{@price_error}</p>
+          <AdminComponents.action anatomy="a1" role="principal" type="submit">
+            Guardar precio
+          </AdminComponents.action>
+        </form>
+      </AdminComponents.sheet>
+
+      <AdminComponents.dialog
+        :if={@confirm_delete}
+        id="confirm-delete-section-dialog"
+        question={"¿Eliminar #{@section.name}?"}
+        consequence="Los juegos siguen en el club. Esta fila deja de mostrarse en el inicio."
+        verb="Eliminar"
+        open
+        on_confirm={JS.push("confirm-delete-section")}
+        on_cancel={JS.push("cancel-delete-section")}
       />
 
       <AdminComponents.snackbar
-        :if={@undo_snapshot}
-        id="section-reorder-snackbar"
-        message="Orden guardado"
-        action={%{label: "Deshacer", event: "undo-reorder"}}
-        on_close={JS.push("dismiss-reorder-snackbar")}
+        :if={@removed}
+        id="section-remove-snackbar"
+        kind="success"
+        message={"«#{@removed.name}» quitado de la fila."}
+        action={%{label: "Deshacer", event: "undo-remove"}}
+        on_close={JS.push("dismiss-remove-snackbar")}
       />
     </Layouts.app>
     """

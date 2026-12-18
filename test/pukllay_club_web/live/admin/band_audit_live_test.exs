@@ -137,6 +137,85 @@ defmodule PukllayClubWeb.Admin.BandAuditLiveTest do
     end
   end
 
+  describe "covers, search, and choosing a level or a filter" do
+    setup :register_and_log_in_staff
+
+    test "each row shows the game's cover", %{conn: conn} do
+      game =
+        game_fixture(%{
+          name: "Terra Mystica",
+          weight_band: "ingenio_estratega",
+          bgg_weight: 3.8,
+          thumbnail_url: "https://images.test/terra.webp"
+        })
+
+      {:ok, _lv, html} = live(conn, ~p"/admin/niveles")
+
+      row = html |> String.split("id=\"mismatch-#{game.id}\"", parts: 2) |> List.last()
+      assert row =~ "https://images.test/terra.webp"
+    end
+
+    test "a game without a picture still keeps the cover slot", %{conn: conn} do
+      game =
+        game_fixture(%{
+          name: "Sin tapa",
+          weight_band: "ingenio_estratega",
+          bgg_weight: 3.8,
+          thumbnail_url: nil
+        })
+
+      {:ok, _lv, html} = live(conn, ~p"/admin/niveles")
+
+      row = html |> String.split("id=\"mismatch-#{game.id}\"", parts: 2) |> Enum.at(1)
+      assert row =~ "pk-admin-row__cover"
+      refute row =~ "<img"
+    end
+
+    test "the search box hides games whose name does not match", %{conn: conn} do
+      game_fixture(%{name: "Terra Mystica", weight_band: "ingenio_estratega", bgg_weight: 3.8})
+      game_fixture(%{name: "Azul", weight_band: "descubre_el_hobby", bgg_weight: 3.8})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/niveles")
+      html = lv |> form("#niveles-search-form", %{q: "azul"}) |> render_change()
+
+      assert html =~ "Azul"
+      refute html =~ "Terra Mystica"
+    end
+
+    test "the filter sheet keeps only the chosen current level", %{conn: conn} do
+      game_fixture(%{name: "Liviano", weight_band: "descubre_el_hobby", bgg_weight: 3.8})
+      game_fixture(%{name: "Pesado", weight_band: "nivel_experto", bgg_weight: 1.2})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/niveles")
+      render_click(lv, "open-filter", %{})
+      html = render_click(lv, "set-filter", %{"band" => "descubre_el_hobby"})
+
+      assert html =~ "Liviano"
+      refute html =~ "Pesado"
+      refute html =~ "id=\"niveles-filter-sheet\""
+    end
+
+    test "choosing a level that is neither the current nor the BGG one sets it and drops the row",
+         %{conn: conn} do
+      game = game_fixture(%{name: "Terra Mystica", weight_band: "ingenio_estratega", bgg_weight: 3.8})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/niveles")
+      lv |> element("#mismatch-#{game.id}") |> render_click()
+
+      html =
+        lv
+        |> element("button[phx-click='choose'][phx-value-band='descubre_el_hobby']")
+        |> render_click()
+
+      assert html =~ "Nivel corregido."
+      refute html =~ "Terra Mystica"
+
+      updated = PukllayClub.Repo.get!(Game, game.id)
+      assert updated.weight_band == "descubre_el_hobby"
+      assert updated.band_reviewed_band == "nivel_experto"
+    end
+  end
+
   describe "positive empty state (E8 empty)" do
     setup :register_and_log_in_staff
 

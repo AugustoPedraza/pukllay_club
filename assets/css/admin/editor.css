@@ -184,8 +184,8 @@ body:has(.pk-game-editor) main {
    shell, not sketch 079's rejected 14). */
 .pk-editor-body {
   padding-top: 95px;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: 0;
+  padding-right: 0;
   box-sizing: border-box;
 }
 
@@ -194,7 +194,7 @@ body:has(.pk-game-editor) main {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin: 0 16px 16px;
   padding: 12px 16px;
   border: 1px solid var(--color-error);
   border-radius: 12px;
@@ -210,13 +210,6 @@ body:has(.pk-game-editor) main {
    `AdminComponents.editable_row/1` directly — no new CSS needed for them
    beyond what `components.css` already ships).
    ============================================================ */
-
-.pk-editor-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
 
 /* A pill, not a row — D-23's row anatomy does not fit a chip-shaped
    control, so the affordance here is the SAME signal (tint + pencil)
@@ -264,21 +257,57 @@ body:has(.pk-game-editor) main {
   flex-shrink: 0;
 }
 
+/* The public page's capsule, under the cover. Players and time are
+   quiet; nivel keeps the pencil because it is the cell that opens. */
+.pk-editor-facts-capsule {
+  display: flex;
+  align-items: stretch;
+  margin: 0.5rem 16px 0;
+  padding: 0.25rem 0.25rem;
+  background: var(--color-base-200);
+  border-radius: var(--radius-box);
+}
+
+.pk-editor-fact {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-base-content);
+}
+
+.pk-editor-fact + .pk-editor-fact {
+  box-shadow: inset 1px 0 0 var(--color-base-300);
+}
+
+.pk-editor-facts-capsule .pk-editor-pill {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--color-base-content);
+}
+
 .pk-editor-cover {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  max-width: 220px;
-  margin-bottom: 16px;
-  border-radius: 12px;
+  margin: 0;
+  border-radius: 0;
   overflow: hidden;
   background: var(--color-surface);
 }
 
 .pk-editor-cover__img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
   display: block;
 }
 
@@ -326,7 +355,7 @@ body:has(.pk-game-editor) main {
   font-size: 30px;
   line-height: 36px;
   font-weight: 400;
-  color: var(--val);
+  color: var(--color-base-content);
   cursor: pointer;
 }
 
@@ -354,10 +383,47 @@ body:has(.pk-game-editor) main {
    as visibly distinct from an editable value's tint — asserted directly
    in `form.ex`'s own tests (the chip's resolved colour differs from
    `--val`). */
+.pk-editor-sheet {
+  position: relative;
+  margin-top: 0.75rem;
+  padding: 1.75rem 16px 0;
+  background: var(--color-base-100);
+  border-radius: var(--radius-box) var(--radius-box) 0 0;
+}
+
+.pk-editor-sheet::before {
+  content: "";
+  position: absolute;
+  top: 0.625rem;
+  left: 50%;
+  width: 2.25rem;
+  height: 0.25rem;
+  margin-left: -1.125rem;
+  border-radius: 9999px;
+  background: var(--color-primary);
+}
+
+.pk-editor-kicker {
+  margin: 16px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-base-content);
+}
+
+.pk-editor-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .pk-editor-section-chip {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 16px;
+  margin: 0;
   padding: 2px 10px;
   border: 1px solid var(--color-primary);
   border-radius: 9999px;
@@ -366,12 +432,14 @@ body:has(.pk-game-editor) main {
   color: var(--color-primary);
 }
 
-/* The descripción: D-23's row anatomy does not fit a paragraph (line 2
-   would have nothing left but a hint), so this block tints the paragraph
-   text directly and anchors the pencil in the SAME 44px column the public
-   ficha's own clamp-toggle chevron reserves (`show.ex`'s `.pk-desc-toggle`)
-   — the pencil could not live inside the 3-line clamp itself, which would
-   clip it. */
+.pk-editor-club {
+  padding: 8px 16px 0;
+}
+
+/* The descripción shows in full. The page under it is empty when the
+   text is cut to three lines, and this surface is the edit view, so there
+   is no clamp and no expand control. The pencil stays in a 44px column
+   at the first line. */
 .pk-editor-desc {
   position: relative;
   width: 100%;
@@ -385,13 +453,19 @@ body:has(.pk-game-editor) main {
 }
 
 .pk-editor-desc__text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+  display: block;
   font-size: 14px;
   line-height: 1.5;
-  color: var(--val);
+  color: var(--color-base-content);
+}
+
+/* The description editor is a bottom sheet with room to write, not a
+   second page. 220px is about ten lines; 50vh stops a resize drag from
+   covering the screen. */
+.pk-editor-desc-sheet .pk-admin-field__control--textarea {
+  height: 220px;
+  max-height: 50vh;
+  resize: vertical;
 }
 
 .pk-editor-desc .pk-editor-pencil {
@@ -403,31 +477,8 @@ body:has(.pk-game-editor) main {
   color: var(--color-neutral);
 }
 
-/* The five read-only BGG facts (AÑO / DISEÑADORES / ILUSTRADORES /
-   MECÁNICAS / TEMÁTICAS): E3's own measured rank, byte-identical to the
-   public ficha's `.pk-spec-list` label styling (12px | 400 | uppercase |
-   0.08em | muted) — no `--val` tint anywhere in this block, since none of
-   it is editable. */
-.pk-editor-facts {
-  margin: 0 0 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pk-editor-facts dt {
-  font-size: 12px;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-neutral);
-  margin-bottom: 2px;
-}
-
-.pk-editor-facts dd {
-  font-size: 14px;
-  color: var(--color-base-content);
-  margin: 0;
+.pk-editor-bgg {
+  margin-top: 16px;
 }
 
 .pk-editor-divider {
@@ -612,4 +663,71 @@ body:has(.pk-game-editor) main {
 
 #editor-bgg-edition-prompt #cancel-link-edition {
   width: 100%;
+}
+
+/* Desktop ficha. The phone page is a full-bleed cover with the text in a
+   sheet under it. From 48rem the cover is a poster column and the text
+   sits beside it, the same split the public game page uses. */
+@media (min-width: 48rem) {
+  .pk-editor-body {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    column-gap: 2rem;
+    row-gap: 1rem;
+    align-items: start;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  .pk-editor-poster,
+  .pk-editor-reading {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .pk-editor-poster {
+    grid-column: 1;
+  }
+
+  .pk-editor-reading {
+    grid-column: 2;
+  }
+
+  .pk-editor-cover {
+    border-radius: var(--radius-box);
+    background: var(--color-base-200);
+  }
+
+  .pk-editor-cover__img {
+    width: 100%;
+    max-height: 32rem;
+    object-fit: contain;
+  }
+
+  .pk-editor-facts-capsule {
+    margin: 0;
+  }
+
+  .pk-editor-sheet {
+    margin-top: 0;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+
+  .pk-editor-sheet::before {
+    content: none;
+  }
+
+  .pk-editor-club {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 0;
+  }
+
+  .pk-editor-error {
+    grid-column: 1 / -1;
+  }
 }

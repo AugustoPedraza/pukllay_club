@@ -3,7 +3,9 @@ defmodule PukllayClubWeb.GamePreview do
   Shared markup for the two surfaces that reveal a card's secondary
   metadata (sketch 002, variant D): the desktop hover-intent preview,
   rendered through a `position: fixed` portal outside every scrolling
-  rail, and the mobile full-screen sheet. Both surfaces clone the exact
+  rail, and the touch sheet above the phone breakpoint. At
+  `max-width: 480px` neither surface opens — a tap follows the card
+  link straight to the game. Both surfaces clone the exact
   same server-rendered `preview_body/1` markup and consume the same `pk-*`
   CSS classes verbatim — this is the structural defence against the two
   surfaces drifting apart in font-size, line-clamp, or aspect-ratio, which
@@ -14,7 +16,8 @@ defmodule PukllayClubWeb.GamePreview do
   `preview_host/1` is rendered exactly once, outside every rail, by
   `PukllayClubWeb.CatalogLive.Index`. The `.GamePreview` colocated hook
   clones the triggering card's `<template>` content into the portal (desktop
-  hover) or the sheet (touch tap) via `replaceChildren` — it never
+  hover) or the sheet (a coarse pointer wider than a phone) via
+  `replaceChildren` — it never
   assembles markup from strings or from `dataset` values, which is the
   threat-model mitigation for T-01-31.
   """
@@ -227,12 +230,13 @@ defmodule PukllayClubWeb.GamePreview do
             this.edgeGap = parseInt(this.el.dataset.edgeGap, 10)
             this.topGap = parseInt(this.el.dataset.topGap, 10)
             this.finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches
+            this.phoneQuery = window.matchMedia("(max-width: 480px)")
             this.showTimer = null
             this.hideTimer = null
             this.triggerCard = null
 
             this.onMouseOver = (event) => {
-              if (!this.finePointer) return
+              if (!this.finePointer || this.phoneLayout()) return
               const card = event.target.closest("[data-game-card]")
               if (!card) return
               if (event.relatedTarget && card.contains(event.relatedTarget)) return
@@ -243,7 +247,7 @@ defmodule PukllayClubWeb.GamePreview do
             document.addEventListener("mouseover", this.onMouseOver)
 
             this.onMouseOut = (event) => {
-              if (!this.finePointer) return
+              if (!this.finePointer || this.phoneLayout()) return
               const card = event.target.closest("[data-game-card]")
               if (!card) return
               if (event.relatedTarget && card.contains(event.relatedTarget)) return
@@ -259,7 +263,10 @@ defmodule PukllayClubWeb.GamePreview do
             this.portal.addEventListener("mouseenter", this.onPortalEnter)
             this.portal.addEventListener("mouseleave", this.onPortalLeave)
 
-            this.onScroll = () => this.hidePortal()
+            this.onScroll = (event) => {
+              if (event.target instanceof Node && this.portal.contains(event.target)) return
+              this.hidePortal()
+            }
             window.addEventListener("scroll", this.onScroll, {capture: true, passive: true})
 
             this.onKeydown = (event) => {
@@ -270,18 +277,19 @@ defmodule PukllayClubWeb.GamePreview do
             }
             document.addEventListener("keydown", this.onKeydown)
 
-            // Touch tap: opens the sheet instead of navigating. On a fine
-            // pointer the click falls through and the card link navigates —
-            // desktop already has the hover preview. Registered in the
-            // capture phase so this runs (and can preventDefault) before
-            // LiveView's own bubble-phase navigation click handler.
+            // A coarse pointer wider than a phone opens the sheet instead
+            // of navigating. A fine pointer already has the hover preview,
+            // and a phone (max-width 480px) follows the card link — no
+            // preview, no sheet. Registered in the capture phase so this
+            // runs (and can preventDefault) before LiveView's own
+            // bubble-phase navigation click handler.
             this.onClick = (event) => {
               const closeTarget = event.target.closest("[data-sheet-close]")
               if (closeTarget && this.el.contains(closeTarget)) {
                 this.closeSheet()
                 return
               }
-              if (this.finePointer) return
+              if (this.finePointer || this.phoneLayout()) return
               const card = event.target.closest("[data-game-card]")
               if (!card) return
               event.preventDefault()
@@ -309,23 +317,41 @@ defmodule PukllayClubWeb.GamePreview do
             this.sheet.addEventListener("keydown", this.onSheetKeydown)
           },
 
+          phoneLayout() {
+            return this.phoneQuery.matches
+          },
+
           showPortal(card) {
+            if (this.phoneLayout()) return
             const rect = card.getBoundingClientRect()
             const grow = this.portalWidth - rect.width
             const left = Math.max(
               this.edgeGap,
               Math.min(rect.left - grow / 2, window.innerWidth - this.portalWidth - this.edgeGap)
             )
-            const top = Math.max(this.topGap, rect.top - grow / 2)
+            let top = Math.max(this.topGap, rect.top - grow / 2)
 
             this.portal.style.width = `${this.portalWidth}px`
             this.portal.style.left = `${left}px`
             this.portal.style.top = `${top}px`
+            this.portal.style.maxHeight = `${window.innerHeight - this.topGap - this.edgeGap}px`
 
             const template = card.querySelector("template[data-game-preview]")
             if (!template) return
             this.portal.replaceChildren(template.content.cloneNode(true))
             this.portal.classList.add("is-visible")
+
+            // A card in the last row sits low enough that the preview's
+            // "Ver detalles" falls below the viewport. Pull the portal up
+            // so the whole card, including that button, stays on screen.
+            // offsetHeight, not the transformed box: the portal is still
+            // mid scale-in here, and the scaled box is shorter than the
+            // card that actually lands.
+            const height = this.portal.offsetHeight
+            const maxTop = window.innerHeight - height - this.edgeGap
+            if (top > maxTop) {
+              this.portal.style.top = `${Math.max(this.topGap, maxTop)}px`
+            }
           },
 
           hidePortal() {
@@ -333,6 +359,7 @@ defmodule PukllayClubWeb.GamePreview do
           },
 
           openSheet(card) {
+            if (this.phoneLayout()) return
             const template = card.querySelector("template[data-game-preview]")
             if (!template) return
             this.triggerCard = card
@@ -411,12 +438,21 @@ defmodule PukllayClubWeb.GamePreview do
 
   defp tiempo_text(%{min_playtime: min, max_playtime: max}), do: "#{min}-#{max} min"
 
-  # D-08: mirrors `GameCard`'s own `detail_path/2` verbatim — three
-  # literal clauses, never a dynamic path assembled from raw strings — so
-  # both routes into the detail page (a resting card click and this
-  # preview's `Ver detalles` CTA) produce identical hrefs for identical
-  # inputs.
-  defp detail_path(game, nil), do: ~p"/juegos/#{game}"
-  defp detail_path(game, ""), do: ~p"/juegos/#{game}"
-  defp detail_path(game, from), do: ~p"/juegos/#{game}?#{[from: from]}"
+  # Mirrors `GameCard.detail_path/2`: the same `from` filter and, when
+  # the card is an Outlet sale, the same `venta=1` so "Ver detalles"
+  # opens the priced page.
+  defp detail_path(game, from) do
+    query =
+      []
+      |> maybe_query(:from, from)
+      |> maybe_query(:venta, if(is_integer(game.sale_price), do: 1))
+
+    case query do
+      [] -> ~p"/juegos/#{game}"
+      query -> ~p"/juegos/#{game}?#{query}"
+    end
+  end
+
+  defp maybe_query(query, _key, value) when value in [nil, ""], do: query
+  defp maybe_query(query, key, value), do: query ++ [{key, value}]
 end

@@ -42,6 +42,19 @@
   padding-right: 100px;
 }
 
+.pk-estantes-board-row {
+  display: flex;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.pk-estantes-board-row .pk-estantes-shelf {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+
 /* Mirrors `chrome.css`'s `.pk-admin-tab-badge` D-19g visual contract
    (18px, primary fill, "99+" above 99, absent at 0) at a different
    anchor — a 44px A3 icon button in a page header, not the tab bar's own
@@ -76,13 +89,6 @@
    else in this block on purpose. */
 .pk-estantes {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  /* Room to distribute the 2:3 idle split into — flex-grow has nothing to
-     divide without it. `--pk-tab-bar-h` (0px fallback until plan
-     01.8.2-10's chrome is on screen for this route) and a rough allowance
-     for the page header above this block. */
-  min-height: calc(100dvh - var(--pk-tab-bar-h, 0px) - 140px);
 }
 
 .pk-estantes-hero {
@@ -116,8 +122,96 @@
   position: sticky;
   top: 0;
   z-index: 15;
+  margin-top: 16px;
   background: var(--color-base-100);
   transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+/* The room. Search still finds one box; the shelves are the inventory. */
+.pk-estantes-board {
+  display: flex;
+  flex-direction: column;
+  margin-top: 24px;
+}
+
+.pk-estantes-queue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  color: var(--color-base-content);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pk-estantes-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--stroke);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pk-estantes-shelf__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pk-estantes-shelf__name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.pk-estantes-shelf__count {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-neutral);
+}
+
+.pk-estantes-strip {
+  display: flex;
+  gap: 6px;
+}
+
+.pk-estantes-strip__box {
+  width: 36px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--color-surface-2);
+}
+
+.pk-estantes-strip__box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pk-estantes-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pk-estantes-empty p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-neutral);
 }
 
 /* D-19n: the SAME field pins — hides on scroll-down, returns on
@@ -204,9 +298,106 @@
   color: var(--color-neutral);
 }
 
-/* answered state (decision 61): field -> answer 32px */
+@media (prefers-reduced-motion: no-preference) {
+  .pk-estantes-shelf-head,
+  .pk-estantes-answer,
+  .pk-estantes-board,
+  .pk-estantes-header-actions,
+  .pk-estantes-search-wrap {
+    animation: pk-admin-rise var(--duration-base) var(--ease-standard) backwards;
+  }
+
+  .pk-admin-app.is-entering .pk-estantes-shelf-head,
+  .pk-admin-app.is-entering .pk-estantes-answer,
+  .pk-admin-app.is-entering .pk-estantes-board,
+  .pk-admin-app.is-entering .pk-estantes-header-actions,
+  .pk-admin-app.is-entering .pk-estantes-search-wrap {
+    animation: none;
+  }
+}
+
+button.pk-admin-back-row {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.pk-estantes-shelf-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* The open shelf sits under its own title. The old 32px gap was the
+   distance from the list search field, which is not on this screen. */
 .pk-estantes-answer {
-  margin-top: 32px;
+  margin-top: 24px;
+}
+
+/* An open shelf is one game per row on every width: cover, name, and
+   the place plus the facts that tell two boxes apart. */
+.pk-estantes-games {
+  display: flex;
+  flex-direction: column;
+}
+
+.pk-estantes-games .pk-admin-reorder-row {
+  align-items: center;
+  border-bottom: 1px solid var(--stroke);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.pk-estantes-game__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pk-estantes-game__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-neutral);
+}
+
+.pk-estantes-game__icon--danger {
+  color: var(--color-error);
+}
+
+.pk-estantes-game--selected {
+  background: var(--color-accent);
+}
+
+/* One add control for a shelf with no fixed number of places. It sits
+   above the tab bar, on the right, and the next box goes at the end. */
+.pk-estantes-add {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--pk-tab-bar-total-h) + 16px);
+  z-index: 75;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-primary);
+  border-radius: 9999px;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--color-base-content) 40%, transparent);
+  cursor: pointer;
 }
 
 /* the estante as context, not a heading (decision 63): 18px icon + 14/600
@@ -221,11 +412,21 @@
   margin-bottom: 16px;
 }
 
+.pk-estantes-cover {
+  width: 96px;
+}
+
+/* Occupied cell. Every box is this size, whatever the artwork's own
+   ratio is, so a taken spot and an empty spot share one shelf. */
 .pk-estantes-cover__art {
-  aspect-ratio: 96 / 100;
+  display: block;
+  width: 96px;
+  height: 100px;
+  border: 1px solid var(--stroke);
   border-radius: 6px;
   overflow: hidden;
   background: var(--color-surface);
+  box-sizing: border-box;
 }
 
 .pk-estantes-cover__img {
@@ -246,7 +447,8 @@
 
 /* the picked cover is lifted -12px with a shadow (decision 23) */
 .pk-estantes-cover--lifted .pk-estantes-cover__art {
-  transform: translateY(-12px);
+  transform: translateY(-8px);
+  border-color: var(--color-primary);
   box-shadow: 0 14px 22px -6px rgba(36, 18, 56, 0.45);
 }
 
@@ -278,7 +480,7 @@
     }
 
     100% {
-      transform: translateY(-12px);
+      transform: translateY(-8px);
     }
   }
 
@@ -297,7 +499,6 @@
    «¿Dónde va?» sheet's own N+1 slots — a visible 24px dashed circle with
    a 44px hit box that runs UNDER the (inert) covers without covering
    them, matching admin-estantes.md's `.slot`/`.slot::before` pattern. */
-.pk-estantes-slot,
 .pk-donde-va-slot {
   position: relative;
   flex: 0 0 24px;
@@ -311,14 +512,31 @@
   z-index: 2;
 }
 
-.pk-estantes-slot::before,
+/* Empty cell. Same 96×100 footprint as an occupied cover, drawn dashed
+   so a free spot reads as a spot and not as a small mark between boxes. */
+.pk-estantes-slot {
+  position: relative;
+  flex: 0 0 96px;
+  width: 96px;
+  height: 100px;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--stroke);
+  border-radius: 6px;
+  background: var(--color-surface);
+  padding: 0;
+  color: var(--color-neutral);
+  z-index: 2;
+  box-sizing: border-box;
+}
+
 .pk-donde-va-slot::before {
   content: "";
   position: absolute;
   inset: 0 -10px;
 }
 
-.pk-estantes-slot span[aria-hidden],
 .pk-donde-va-slot span[aria-hidden] {
   display: flex;
   align-items: center;
@@ -333,16 +551,17 @@
   line-height: 1;
 }
 
-/* Task 1's full-height «¿Dónde va?»/«¿Qué juego va acá?» sheets
-   (estante-ui-restart decisions 37/64: "F · hoja completa") — an
-   opt-in override on top of `sheet/1`'s own shared 85vh cap
-   (`AdminComponents.sheet/1`, plan 01.8.2-08), scoped to this screen's
-   own class so `admin_components.ex` itself never has to know about
-   it (this plan does not touch that file). */
-.pk-estantes-sheet--full .pk-admin-sheet {
-  top: 24px;
-  bottom: 0;
-  max-height: none;
+.pk-estantes-slot span[aria-hidden] {
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* «¿Dónde va?» and «¿Qué juego va acá?» use the shared sheet: they
+   grow with their rows and stop at the 85vh cap. They are not pinned
+   to the top of the screen. The extra bottom padding keeps the last
+   shelf off the edge of the sheet. */
+.pk-estantes-sheet--full .pk-admin-sheet__rows {
+  padding-bottom: 48px;
 }
 
 .pk-donde-va-search {

@@ -253,6 +253,37 @@
   padding-bottom: 10px;
 }
 
+/* A native <select> paints its own menu chrome (shorter box, system
+   type, system chevron). Strip that so Orden matches Nombre and
+   Subtítulo, and draw the disclosure with the same hero glyph every
+   other admin control uses. */
+.pk-admin-field__select {
+  position: relative;
+  display: block;
+}
+
+select.pk-admin-field__control {
+  appearance: none;
+  font-family: inherit;
+  height: 44px;
+  padding-right: 36px;
+  background-image: none;
+  cursor: pointer;
+}
+
+.pk-admin-field__chevron {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: auto;
+  margin-bottom: auto;
+  pointer-events: none;
+  color: var(--color-neutral);
+}
+
 .pk-admin-field__control--error {
   border-color: var(--color-error);
 }
@@ -646,6 +677,115 @@
   display: block;
 }
 
+/* Open: a sheet slides up and the scrim fades. `display: none` cannot
+   transition, and an animation starts on the frame the open class paints
+   the root, which is what both the stay-mounted toggle and a freshly
+   mounted sheet have in common. Close is the hook (admin_sheet.js): it
+   slides the panel off, then lets the click through. Large travel, so
+   --ease-standard, same as .pk-sheet. */
+@media (prefers-reduced-motion: no-preference) {
+  .pk-admin-overlay--open .pk-admin-sheet {
+    animation: pk-admin-sheet-in var(--duration-slow) var(--ease-standard);
+  }
+
+  .pk-admin-overlay--open .pk-admin-overlay-scrim {
+    animation: pk-admin-scrim-in var(--duration-slow) var(--ease-standard);
+  }
+}
+
+/* Desktop: the same sheet is a centered modal. Phone keeps the bottom
+   sheet above. 48rem is the width where a panel has room to sit in the
+   middle instead of borrowing the screen edge. */
+@media (min-width: 48rem) {
+  .pk-admin-overlay-root[data-pk-sheet].pk-admin-overlay--open {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .pk-admin-overlay--open .pk-admin-sheet {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: min(36rem, 100%);
+    max-height: min(80vh, calc(100% - var(--pk-keyboard-inset, 0px)));
+    border-radius: 16px;
+  }
+
+  .pk-admin-overlay--open .pk-admin-sheet__grabber {
+    display: none;
+  }
+
+  /* The grabber was the sheet's top air. Hidden, the cover and the title
+     sit on the radius and get clipped. The extra row padding below was
+     clearance for the phone's bottom edge; inside a card it is empty. */
+  .pk-admin-overlay-root.pk-admin-overlay--open .pk-admin-sheet__header {
+    padding-top: 16px;
+  }
+
+  .pk-admin-overlay-root.pk-admin-overlay--open .pk-admin-sheet__rows {
+    padding-bottom: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
+  .pk-admin-overlay--open .pk-admin-sheet {
+    animation: pk-admin-modal-in var(--duration-slow) var(--ease-standard);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-admin-overlay--open .pk-admin-dialog {
+    animation: pk-admin-dialog-in var(--duration-base) var(--ease-standard) both;
+  }
+}
+
+@keyframes pk-admin-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pk-admin-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes pk-admin-scrim-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pk-admin-dialog-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 12px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
 /* G-01.8.3-4a: the document lock for an open sheet or dialog. Superset of
    this repo's own two working precedents — `body.pk-drawer-open`
    (app.css:3267, toggled by layouts.ex's `.NavDrawerFocus`) and
@@ -684,15 +824,22 @@ body.pk-admin-overlay-open {
 /* Sheet: pinned grabber + header, rows scroll underneath, capped at 85vh
    (D-19e — a sheet taller than this scrolls its rows under the pinned
    grabber+header so the ✕ never scrolls away). 18px top radius, 36×4
-   grabber — both BENCHMARK's measured figures, verbatim. */
+   grabber — both BENCHMARK's measured figures, verbatim.
+
+   Soft keyboard (sketch 065 K3): iOS does not shrink the layout viewport
+   when the keyboard opens, so `bottom: 0` parks the fields underneath it.
+   `admin_sheet.js` writes `--pk-keyboard-inset` on the sheet from
+   `visualViewport` while it is open (0px when there is no keyboard). The
+   same inset shortens the 85vh cap, so a tall sheet shrinks into the space
+   above the keyboard instead of running off the top of the screen. */
 .pk-admin-sheet {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--pk-keyboard-inset, 0px);
   display: flex;
   flex-direction: column;
-  max-height: 85vh;
+  max-height: min(85vh, calc(100% - var(--pk-keyboard-inset, 0px)));
   background: var(--color-base-100);
   border-radius: 18px 18px 0 0;
   overflow: hidden;
@@ -869,33 +1016,73 @@ body.pk-admin-overlay-open {
 }
 
 /* ============================================================
-   Plan 01.8.2-08 Task 2 — the one snackbar (D-19b, D-19c).
-   Bottom-anchored, above the tab bar — `--pk-tab-bar-h` is set by the
-   chrome slice (plan 01.8.2-10); the `0px` fallback keeps this component
-   correct (just flush with the viewport edge) until that slice lands.
-   Inverse surface: the theme's own base pair, swapped — no new token.
+   The admin notice. A light card with a colored leading edge.
+   Phone: across the top. Desktop: the top-right corner.
+   Every notice leaves after 3s.
    ============================================================ */
 .pk-admin-snackbar {
   position: fixed;
+  z-index: 80;
+  top: calc(12px + env(safe-area-inset-top, 0px));
   left: 16px;
   right: 16px;
-  bottom: calc(var(--pk-tab-bar-h, 0px) + 12px);
-  z-index: 80;
   display: flex;
   align-items: center;
   gap: 12px;
-  max-width: 400px;
-  margin: 0 auto;
-  padding: 12px 16px;
-  background: var(--color-base-content);
-  color: var(--color-base-100);
-  border-radius: 8px;
-  font-size: 13px;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--color-base-100);
+  color: var(--color-neutral);
+  border: 0;
+  border-left: 5px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--color-base-content) 16%, transparent);
+  font-size: 14px;
   box-sizing: border-box;
 }
 
-.pk-admin-snackbar__message {
+.pk-admin-snackbar--info {
+  border-left-color: var(--color-primary);
+}
+
+.pk-admin-snackbar--info .pk-admin-snackbar__icon {
+  color: var(--color-primary);
+}
+
+.pk-admin-snackbar--success {
+  border-left-color: var(--color-success);
+}
+
+.pk-admin-snackbar--success .pk-admin-snackbar__icon {
+  color: var(--color-success);
+}
+
+.pk-admin-snackbar--error {
+  border-left-color: var(--color-error);
+}
+
+.pk-admin-snackbar--error .pk-admin-snackbar__icon {
+  color: var(--color-error);
+}
+
+.pk-admin-snackbar__icon {
+  flex-shrink: 0;
+}
+
+.pk-admin-snackbar__body {
   flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.pk-admin-snackbar__title {
+  display: block;
+  font-weight: 800;
+  color: var(--color-base-content);
+}
+
+.pk-admin-snackbar__message {
+  display: block;
 }
 
 .pk-admin-snackbar__actions {
@@ -904,11 +1091,65 @@ body.pk-admin-overlay-open {
   flex-shrink: 0;
 }
 
-/* The action/close controls sit on the snackbar's INVERSE surface, not the
-   page surface `action/1`'s own role colours assume — force both to the
-   snackbar's own foreground so they stay legible regardless of role/theme. */
-.pk-admin-snackbar .pk-admin-action {
-  color: inherit;
+@media (min-width: 48rem) {
+  .pk-admin-snackbar {
+    top: 16px;
+    right: 16px;
+    left: auto;
+    width: min(500px, calc(100vw - 32px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pk-admin-snackbar {
+    animation: pk-admin-toast-in var(--duration-slow) var(--ease-standard);
+  }
+
+  .pk-admin-snackbar.is-leaving {
+    animation: pk-admin-toast-out var(--duration-slow) var(--ease-standard) forwards;
+  }
+}
+
+@keyframes pk-admin-toast-in {
+  from {
+    transform: translateY(-120%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes pk-admin-toast-out {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: translateY(-120%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
+  @keyframes pk-admin-toast-in {
+    from {
+      transform: translateX(110%);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  @keyframes pk-admin-toast-out {
+    from {
+      transform: none;
+    }
+
+    to {
+      transform: translateX(110%);
+    }
+  }
 }
 
 /* ============================================================
@@ -1045,9 +1286,36 @@ body.pk-admin-overlay-open {
   border: 0;
   background: transparent;
   color: var(--color-neutral);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The lifted row follows the pointer. Neighbours and the drop itself
+   slide on transform only; the class is added for that one travel. */
+body.pk-admin-reorder-grabbing,
+body.pk-admin-reorder-grabbing * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+[data-pk-reorder-row].is-dragging {
+  position: relative;
+  z-index: 2;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--color-base-content) 40%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pk-reorder-row].is-settling {
+    transition: transform var(--duration-base) var(--ease-standard);
+  }
 }
 
 .pk-admin-reorder-row__content {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex: 1;
   min-width: 0;
   font-size: 14px;
@@ -1070,4 +1338,34 @@ body.pk-admin-overlay-open {
   border: 0;
   background: transparent;
   color: var(--color-base-content);
+}
+
+.pk-admin-reorder-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pk-admin-reorder-row__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pk-admin-reorder-row__options {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-neutral);
+}
+
+.pk-admin-reorder-row__options--danger {
+  color: var(--color-error);
 }

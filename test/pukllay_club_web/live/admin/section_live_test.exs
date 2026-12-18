@@ -109,28 +109,40 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
   describe "SectionLive.Index — Ordenar→Listo mode (062-B, R7 #4, T-01.8.2-68)" do
     setup :register_and_log_in_staff
 
-    test "at rest no Otras fila row shows a reorder control", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
+    test "a hand-picked Otras fila shows its games as a cover slider, with the add icon at the end",
+         %{conn: conn} do
+      section = section_fixture(%{name: "Fila con tapas", kind: :manual, sort: :manual})
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+      game =
+        game_fixture(%{
+          name: "Catán del slider",
+          thumbnail_url: "https://images.test.invalid/games/slider.webp"
+        })
 
-      refute has_element?(lv, "#web-otras-reorder")
-      refute has_element?(lv, "button[aria-label='Reordenar']")
+      add_game_to_section(section, game)
+
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones")
+
+      assert has_element?(lv, "#web-fila-rail-#{section.id}")
+      assert has_element?(lv, "#web-fila-add-#{section.id}")
+      assert html =~ "Catán del slider"
+      assert html =~ "pk-admin-web-cover__img"
+      assert html =~ "https://images.test.invalid/games/slider.webp"
+      # Reordering the fila stays on this page; the cover row is not a second reorder list.
+      assert has_element?(lv, "#reorder-section-#{section.id} button[aria-label='Reordenar']")
+      refute has_element?(lv, "#web-fila-rail-#{section.id} button[aria-label='Reordenar']")
     end
 
-    test "Ordenar filas enters the mode: a drag handle per row and Listo in the header", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
+    test "each Otras fila row has a drag handle and still opens the section", %{conn: conn} do
+      section = section_fixture(%{name: "Movible"})
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-
-      assert has_element?(lv, "#web-otras-reorder")
-      assert has_element?(lv, "#web-otras-reorder button[aria-label='Reordenar']")
-      assert has_element?(lv, "button", "Listo")
-      # the mode replaces the resting header — Otras filas and its own
-      # icon are gone while active
-      refute has_element?(lv, "button[aria-label='Ordenar filas']")
+      assert has_element?(lv, ~s(#web-otras-rows[phx-hook="AdminReorder"]))
+      assert has_element?(lv, "#reorder-section-#{section.id} button[aria-label='Reordenar']")
+      assert has_element?(lv, "#other-section-#{section.id}")
+      refute html =~ "Ordenar filas"
+      refute html =~ "hero-arrows-up-down"
     end
 
     test "tapping a handle reveals ↑/↓ on that row only", %{conn: conn} do
@@ -138,7 +150,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       b = section_fixture(%{name: "Sección B"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
 
       lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
 
@@ -155,7 +166,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       add_game_to_section(b, game_fixture(%{name: "Juego B"}))
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
       lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
 
       lv
@@ -171,40 +181,6 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
         |> Enum.map(& &1.title)
 
       assert home_titles == ["Sección B", "Sección A"]
-    end
-
-    test "Listo exits the mode and shows Orden guardado with a Deshacer snackbar", %{conn: conn} do
-      section_fixture(%{name: "Movible"})
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-
-      html = lv |> element("button", "Listo") |> render_click()
-
-      refute has_element?(lv, "#web-otras-reorder")
-      assert html =~ "Orden guardado"
-      assert html =~ ~s(data-timeout="10000")
-    end
-
-    test "Deshacer restores the order in effect when Ordenar filas was entered", %{conn: conn} do
-      a = section_fixture(%{name: "Sección A", position: 500})
-      b = section_fixture(%{name: "Sección B", position: 501})
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("button[aria-label='Ordenar filas']") |> render_click()
-      lv |> element("#reorder-section-#{a.id} button[aria-label='Reordenar']") |> render_click()
-
-      lv
-      |> element("button[aria-label='Bajar #{a.name}']")
-      |> render_click()
-
-      assert Repo.get!(Section, a.id).position == b.position
-
-      lv |> element("button", "Listo") |> render_click()
-      lv |> element("button[phx-click='undo-reorder']") |> render_click()
-
-      assert Repo.get!(Section, a.id).position == 500
-      assert Repo.get!(Section, b.id).position == 501
     end
   end
 
@@ -304,7 +280,8 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#web-cover-#{game.id}")
       assert html =~ "quitado de la fila"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "pk-admin-dialog"
       refute html =~ "pk-admin-action--peligro"
     end
@@ -334,15 +311,15 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      assert length(slot_ids(html)) == 21
-      for index <- 0..20, do: assert(has_element?(lv, "#web-slot-#{index}.pk-admin-web-slot--full"))
+      assert slot_ids(html) == ["web-slot-20"]
+      assert has_element?(lv, "#web-slot-20.pk-admin-web-slot--end.pk-admin-web-slot--full")
       # Dimmed, never dead: D-24 forbids a disabled control.
       refute html =~ "disabled"
 
-      html = lv |> element("#web-slot-0") |> render_click()
+      html = lv |> element("#web-slot-20") |> render_click()
 
       assert html =~ "Ya hay 20 juegos. Quitá uno para agregar otro."
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "Deshacer"
       refute has_element?(lv, "#web-add-sheet")
       assert members_with_positions(featured) == before
@@ -354,10 +331,10 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      assert length(slot_ids(html)) == 20
+      assert slot_ids(html) == ["web-slot-19"]
       refute html =~ "pk-admin-web-slot--full"
 
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-19") |> render_click()
       assert has_element?(lv, "#web-add-sheet")
     end
 
@@ -391,7 +368,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
   describe "SectionLive.Index — the + slot rail and the add sheet (01.8.4, tracer)" do
     setup :register_and_log_in_staff
 
-    test "a tap on slot 0 opens the sheet, a pick lands the game first, Deshacer restores the row",
+    test "a tap on the end plus opens the sheet, a pick lands the game last, Deshacer restores the row",
          %{conn: conn} do
       featured = featured_section()
       first = game_fixture(%{name: "Everdell"})
@@ -402,15 +379,15 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      # n covers render n + 1 slots, and the rail is one labelled group.
-      assert slot_ids(html) == ["web-slot-0", "web-slot-1", "web-slot-2"]
+      # One plus, after the last cover. The rail is one labelled group.
+      assert slot_ids(html) == ["web-slot-2"]
       assert has_element?(lv, ~s(#web-destacada-rail[role="group"][aria-labelledby="web-destacada-name"]))
       assert has_element?(lv, "#web-destacada-name", featured.name)
 
-      sheet_html = lv |> element("#web-slot-0") |> render_click()
+      sheet_html = lv |> element("#web-slot-2") |> render_click()
 
       assert sheet_html =~ "¿Qué juego va acá?"
-      assert sheet_html =~ "#{featured.name} · al principio"
+      assert sheet_html =~ "#{featured.name} · al final"
 
       assert has_element?(
                lv,
@@ -424,10 +401,11 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#web-add-sheet")
       members = Sections.section_members(featured)
-      assert Enum.map(members, & &1.game_id) == [picked.id, first.id, second.id]
+      assert Enum.map(members, & &1.game_id) == [first.id, second.id, picked.id]
       assert Enum.map(members, & &1.position) == [1, 2, 3]
       assert html =~ "Juego agregado"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
 
       lv |> element("button[phx-click='undo-place']") |> render_click()
 
@@ -435,16 +413,36 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       refute has_element?(lv, "#web-place-snackbar")
     end
 
-    test "slot labels name the two covers a slot sits between", %{conn: conn} do
+    test "the plus at the end of the rail opens the search sheet", %{conn: conn} do
+      featured = featured_section()
+      add_game_to_section(featured, game_fixture(%{name: "Everdell"}), 1)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+
+      assert has_element?(
+               lv,
+               "#web-slot-1.pk-admin-web-slot--end[aria-label='Agregar un juego al final']"
+             )
+
+      html = lv |> element("#web-slot-1") |> render_click()
+
+      assert html =~ "¿Qué juego va acá?"
+      assert html =~ "#{featured.name} · al final"
+      assert has_element?(lv, "#web-add-sheet-input[placeholder='Buscá un juego']")
+      assert has_element?(lv, "#web-add-sheet-recent")
+    end
+
+    test "the only plus sits at the end, never between covers", %{conn: conn} do
       featured = featured_section()
       add_game_to_section(featured, game_fixture(%{name: "Everdell"}), 1)
       add_game_to_section(featured, game_fixture(%{name: "Wingspan"}), 2)
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones")
 
-      assert has_element?(lv, "#web-slot-0[aria-label='Agregar un juego al principio']")
-      assert has_element?(lv, "#web-slot-1[aria-label='Agregar un juego entre Everdell y Wingspan']")
-      assert has_element?(lv, "#web-slot-2[aria-label='Agregar un juego al final']")
+      assert slot_ids(html) == ["web-slot-2"]
+      assert has_element?(lv, "#web-slot-2.pk-admin-web-slot--end[aria-label='Agregar un juego al final']")
+      refute html =~ "Agregar un juego entre"
+      refute html =~ "Agregar un juego al principio"
     end
 
     test "an empty row renders its single slot, labelled al principio", %{conn: conn} do
@@ -496,7 +494,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert String.starts_with?(String.trim_leading(rail), "<button")
     end
 
-    test "a populated rail carries no empty modifier and no hint, and renders two slots", %{conn: conn} do
+    test "a populated rail carries no empty modifier and no hint, and renders one plus", %{conn: conn} do
       featured = featured_section()
       add_game_to_section(featured, game_fixture(%{name: "Everdell"}), 1)
 
@@ -505,7 +503,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       refute has_element?(lv, "#web-destacada-rail.pk-admin-web-rail--empty")
       refute html =~ "Tocá + para elegir el primer juego."
       refute html =~ "pk-admin-web-rail__hint"
-      assert slot_button_count(html) == 2
+      assert slot_button_count(html) == 1
     end
 
     test "placing the first game swaps the rail from the empty shape to the populated one", %{conn: conn} do
@@ -521,7 +519,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#web-destacada-rail.pk-admin-web-rail--empty")
       refute html =~ "Tocá + para elegir el primer juego."
-      assert slot_button_count(html) == 2
+      assert slot_button_count(html) == 1
       assert has_element?(lv, "#web-cover-#{picked.id}")
     end
   end
@@ -550,7 +548,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       {:ok, lv, html} = live(conn, ~p"/admin/secciones")
       assert landed_cover_ids(html) == []
 
-      lv |> element("#web-slot-1") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
       render_change(lv, "add-sheet-search", %{"q" => "ccc"})
       html = lv |> element("#web-add-result-#{picked.id}") |> render_click()
 
@@ -565,13 +563,13 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
     test "a moved game's cover alone carries the landed class", %{conn: conn} do
       featured = featured_section()
-      [_a, _b, c] = seed_named(featured, ["Aaa Aterriza", "Bbb Aterriza", "Ccc Aterriza"])
+      [a, _b, _c] = seed_named(featured, ["Aaa Aterriza", "Bbb Aterriza", "Ccc Aterriza"])
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 0, "ccc")
-      html = lv |> element("#web-add-result-#{c.id}") |> render_click()
+      open_and_search(lv, 3, "aaa")
+      html = lv |> element("#web-add-result-#{a.id}") |> render_click()
 
-      assert landed_cover_ids(html) == ["web-cover-#{c.id}"]
+      assert landed_cover_ids(html) == ["web-cover-#{a.id}"]
       assert html =~ ~s(data-pk-rail-selected="true")
       assert length(Regex.scan(~r/data-pk-rail-selected="true"/, html)) == 1
     end
@@ -625,7 +623,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       picked = game_fixture(%{name: "Ccc Aterriza"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
       render_change(lv, "add-sheet-search", %{"q" => "ccc"})
       lv |> element("#web-add-result-#{picked.id}") |> render_click()
       html = lv |> element("button[phx-click='undo-place']") |> render_click()
@@ -666,7 +664,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       seed_two(featured)
       before = member_ids(featured)
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
 
       render_click(lv, "add-sheet-pick", %{"game-id" => "99999999999999999999"})
 
@@ -679,7 +677,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       seed_two(featured)
       before = member_ids(featured)
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-1") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
 
       render_click(lv, "add-sheet-pick", %{"game-id" => "9000000000000"})
 
@@ -691,7 +689,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       featured = featured_section()
       {first, second} = seed_two(featured)
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
 
       out_of_band = game_fixture(%{name: "Fuera de banda"})
       {:ok, _} = Sections.add_game(featured, out_of_band.id)
@@ -717,7 +715,8 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       [lo, hi] = ordered
 
       assert :binary.match(html, ~s(id="web-cover-#{lo.id}")) < :binary.match(html, ~s(id="web-cover-#{hi.id}"))
-      assert has_element?(lv, "#web-slot-1[aria-label='Agregar un juego entre #{lo.name} y #{hi.name}']")
+      assert has_element?(lv, "#web-slot-2.pk-admin-web-slot--end[aria-label='Agregar un juego al final']")
+      refute has_element?(lv, "#web-slot-1")
     end
 
     test "a name with accents and guillemets reaches the slot label and the sheet subtitle verbatim", %{conn: conn} do
@@ -727,10 +726,12 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
 
-      assert has_element?(lv, "#web-slot-1[aria-label='Agregar un juego entre «Ñandú» Cañón y Árbol & Co']")
+      assert has_element?(lv, "[aria-label='«Ñandú» Cañón']")
+      assert has_element?(lv, "[aria-label='Árbol & Co']")
+      assert has_element?(lv, "#web-slot-2.pk-admin-web-slot--end[aria-label='Agregar un juego al final']")
 
-      html = lv |> element("#web-slot-1") |> render_click()
-      assert html =~ "#{featured.name} · entre «Ñandú» Cañón y Árbol &amp; Co"
+      html = lv |> element("#web-slot-2") |> render_click()
+      assert html =~ "#{featured.name} · al final"
     end
 
     test "exactly one element carries the id the rail group is labelled by, and no cover repeats the row name",
@@ -758,7 +759,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert render(lv) =~ "Fila guardada."
       assert snackbars.() == 1
 
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-2") |> render_click()
       render_click(lv, "add-sheet-pick", %{"game-id" => Integer.to_string(picked.id)})
       assert render(lv) =~ "Juego agregado"
       refute render(lv) =~ "Fila guardada."
@@ -789,7 +790,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       newcomer = game_fixture(%{name: "Recién Llegado"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      html = lv |> element("#web-slot-0") |> render_click()
+      html = lv |> element("#web-slot-1") |> render_click()
 
       assert html =~ "Últimas novedades"
       assert has_element?(lv, "#web-add-sheet #web-add-sheet-recent")
@@ -806,7 +807,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       for n <- 1..8, do: game_fixture(%{name: "Novedad #{n}"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      html = lv |> element("#web-slot-0") |> render_click()
+      html = lv |> element("#web-slot-1") |> render_click()
 
       expected = Catalog.recent_games_for_row([member.id])
       assert length(expected) == 6
@@ -902,7 +903,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       before = member_ids(featured)
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-1") |> render_click()
       render_change(lv, "add-sheet-search", %{"q" => "zzz"})
 
       html = lv |> element("#web-add-create-row") |> render_click()
@@ -943,51 +944,40 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       outsider = game_fixture(%{name: "Ddd Mover"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      html = open_and_search(lv, 0, "mover")
+      html = open_and_search(lv, 3, "mover")
 
       assert has_element?(lv, "#web-add-result-#{c.id}", "Ya está en la fila · pasa a este lugar")
       assert html =~ "Ya está en la fila · pasa a este lugar"
       refute has_element?(lv, "#web-add-result-#{outsider.id}", "Ya está en la fila")
     end
 
-    test "a forward move lands at the chosen gap: count unchanged, once, Juego movido + Deshacer, undo restores", %{
-      conn: conn
-    } do
+    test "picking the last game from the only plus says so and writes nothing", %{conn: conn} do
       featured = featured_section()
-      [a, b, c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
+      [_a, _b, c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
+      before = members_with_positions(featured)
+      updated_before = featured |> Sections.section_members() |> Enum.map(& &1.updated_at)
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 0, "ccc")
+      open_and_search(lv, 3, "ccc")
       html = lv |> element("#web-add-result-#{c.id}") |> render_click()
 
-      members = Sections.section_members(featured)
-      assert Enum.map(members, & &1.game_id) == [c.id, a.id, b.id]
-      assert length(members) == 3
-      assert Enum.map(members, & &1.position) == [1, 2, 3]
-      assert length(Regex.scan(~r/id="web-cover-#{c.id}"/, html)) == 1
+      assert html =~ "Ya está en ese lugar"
       refute has_element?(lv, "#web-add-sheet")
-      assert has_element?(lv, "#web-place-snackbar", "Juego movido")
-      assert html =~ ~s(data-timeout="10000")
-      refute html =~ "Juego agregado"
-
-      lv |> element("button[phx-click='undo-place']") |> render_click()
-
-      assert member_ids(featured) == [a.id, b.id, c.id]
-      assert featured |> Sections.section_members() |> Enum.map(& &1.position) == [1, 2, 3]
       refute has_element?(lv, "#web-place-snackbar")
+      refute has_element?(lv, "button[phx-click='undo-place']")
+      assert members_with_positions(featured) == before
+      assert featured |> Sections.section_members() |> Enum.map(& &1.updated_at) == updated_before
     end
 
-    test "a backward move lands one gap further than the full-list slot suggests: [A,B,C,D] slot 3 picking A", %{
-      conn: conn
-    } do
+    test "picking a game that is not last moves it to the end", %{conn: conn} do
       featured = featured_section()
       [a, b, c, d] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover", "Ddd Mover"])
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 3, "aaa")
+      open_and_search(lv, 4, "aaa")
       lv |> element("#web-add-result-#{a.id}") |> render_click()
 
-      assert member_ids(featured) == [b.id, c.id, a.id, d.id]
+      assert member_ids(featured) == [b.id, c.id, d.id, a.id]
 
       lv |> element("button[phx-click='undo-place']") |> render_click()
       assert member_ids(featured) == [a.id, b.id, c.id, d.id]
@@ -1006,47 +996,13 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert member_ids(featured) == [a.id, b.id, c.id]
     end
 
-    for {label, slot} <- [{"the gap before it (slot = its index)", 1}, {"the gap after it (slot = index + 1)", 2}] do
-      test "picking the game that already occupies #{label} says so and writes nothing", %{conn: conn} do
-        featured = featured_section()
-        [_a, b, _c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
-        before = members_with_positions(featured)
-        updated_before = featured |> Sections.section_members() |> Enum.map(& &1.updated_at)
-
-        {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-        open_and_search(lv, unquote(slot), "bbb")
-        html = lv |> element("#web-add-result-#{b.id}") |> render_click()
-
-        assert html =~ "Ya está en ese lugar"
-        refute has_element?(lv, "#web-add-sheet")
-        refute has_element?(lv, "#web-place-snackbar")
-        refute has_element?(lv, "button[phx-click='undo-place']")
-        assert members_with_positions(featured) == before
-        assert featured |> Sections.section_members() |> Enum.map(& &1.updated_at) == updated_before
-      end
-    end
-
-    test "the slot 0 half of the two-gap condition: picking the first game at slot 0 is a no-op", %{conn: conn} do
-      featured = featured_section()
-      [a, _b, _c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
-      before = members_with_positions(featured)
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 0, "aaa")
-      html = lv |> element("#web-add-result-#{a.id}") |> render_click()
-
-      assert html =~ "Ya está en ese lugar"
-      refute has_element?(lv, "#web-add-sheet")
-      assert members_with_positions(featured) == before
-    end
-
     test "the same-spot snack carries no action", %{conn: conn} do
       featured = featured_section()
-      [_a, b, _c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
+      [_a, _b, c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 1, "bbb")
-      lv |> element("#web-add-result-#{b.id}") |> render_click()
+      open_and_search(lv, 3, "ccc")
+      lv |> element("#web-add-result-#{c.id}") |> render_click()
 
       assert has_element?(lv, "#admin-snackbar-info", "Ya está en ese lugar")
       refute has_element?(lv, "#admin-snackbar-info button[phx-click]")
@@ -1057,18 +1013,18 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       [a, b, c] = seed_named(featured, ["Aaa Mover", "Bbb Mover", "Ccc Mover"])
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      open_and_search(lv, 0, "ccc")
-      lv |> element("#web-add-result-#{c.id}") |> render_click()
-      assert member_ids(featured) == [c.id, a.id, b.id]
+      open_and_search(lv, 3, "aaa")
+      lv |> element("#web-add-result-#{a.id}") |> render_click()
+      assert member_ids(featured) == [b.id, c.id, a.id]
 
       # Out of band, the mover leaves the row and the original index no longer exists.
-      {:ok, _} = Sections.remove_game(featured, c.id)
+      {:ok, _} = Sections.remove_game(featured, a.id)
       {:ok, _} = Sections.remove_game(featured, b.id)
 
       lv |> element("button[phx-click='undo-place']") |> render_click()
 
       refute has_element?(lv, "#web-place-snackbar")
-      assert member_ids(featured) == [a.id]
+      assert member_ids(featured) == [c.id]
     end
   end
 
@@ -1087,7 +1043,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
     test "with the sheet open, none of the removed ids render", %{conn: conn} do
       add_game_to_section(featured_section(), game_fixture(%{name: "Everdell"}), 1)
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-1") |> render_click()
 
       assert has_element?(lv, "#web-add-sheet")
       refute has_element?(lv, "#web-search-form")
@@ -1098,7 +1054,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
     test "with a query typed, none of the removed ids render", %{conn: conn} do
       add_game_to_section(featured_section(), game_fixture(%{name: "Everdell"}), 1)
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-1") |> render_click()
       render_change(lv, "add-sheet-search", %{"q" => "ever"})
 
       assert has_element?(lv, "#web-add-sheet-results")
@@ -1141,7 +1097,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       # Back to the cap out of band; the page's own count is now stale.
       {:ok, _} = Sections.add_game(featured, game_fixture().id)
 
-      lv |> element("#web-slot-0") |> render_click()
+      lv |> element("#web-slot-19") |> render_click()
 
       assert snackbar_count(lv) == 1
       assert has_element?(lv, "[data-pk-snackbar]", "Ya hay 20 juegos. Quitá uno para agregar otro.")
@@ -1150,19 +1106,19 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
     test "assign after flash: a successful place replaces the same-spot flash", %{conn: conn} do
       featured = featured_section()
-      [a, _b, _c] = seed_named(featured, ["Aaa Snack", "Bbb Snack", "Ccc Snack"])
+      [_a, _b, c] = seed_named(featured, ["Aaa Snack", "Bbb Snack", "Ccc Snack"])
       newcomer = game_fixture(%{name: "Ddd Snack"})
 
       {:ok, lv, _html} = live(conn, ~p"/admin/secciones")
 
       # The same-spot flash is on screen and the sheet has closed.
-      open_and_search(lv, 1, "aaa")
-      lv |> element("#web-add-result-#{a.id}") |> render_click()
+      open_and_search(lv, 3, "ccc")
+      lv |> element("#web-add-result-#{c.id}") |> render_click()
       assert has_element?(lv, "[data-pk-snackbar]", "Ya está en ese lugar")
       assert snackbar_count(lv) == 1
 
       # `open-add-sheet` sets no snack, so the stale flash is still up when the place commits.
-      open_and_search(lv, 0, "ddd")
+      open_and_search(lv, 3, "ddd")
       assert has_element?(lv, "[data-pk-snackbar]", "Ya está en ese lugar")
       lv |> element("#web-add-result-#{newcomer.id}") |> render_click()
 
@@ -1240,7 +1196,7 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       html = open_create_sheet(lv)
 
       assert html =~ "Nueva fila"
-      assert has_element?(lv, "#web-create-sheet #create-section-form")
+      assert has_element?(lv, "#web-create-sheet.pk-admin-web-sheet #create-section-form")
 
       html = render_click(lv, "close-create-sheet", %{})
 
@@ -1430,61 +1386,47 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       assert html =~ "Carcassonne"
     end
 
-    test "at rest a member row shows no reorder control; Ordenar juegos enters the mode when sort is manual",
-         %{conn: conn} do
+    test "inside a section the games stay a list, not a cover slider", %{conn: conn} do
       section = section_fixture(%{kind: :manual, sort: :manual})
       game = game_fixture(%{name: "Catán"})
       add_game_to_section(section, game)
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
 
-      refute has_element?(lv, "#section-members-reorder")
-      assert has_element?(lv, "button[aria-label='Ordenar juegos']")
-
-      lv |> element("button[aria-label='Ordenar juegos']") |> render_click()
-      lv |> element("#reorder-member-#{game.id} button[aria-label='Reordenar']") |> render_click()
-
-      assert has_element?(lv, "button[aria-label='Subir Catán']")
-      assert has_element?(lv, "button[aria-label='Bajar Catán']")
+      assert has_element?(lv, "#section-member-#{game.id}")
+      refute html =~ "pk-section-members-rail"
+      refute html =~ "section-members-rail"
+      refute html =~ "Ordenar juegos"
     end
 
-    test "no Ordenar juegos icon when sort is not manual", %{conn: conn} do
-      section = section_fixture(%{kind: :manual, sort: :name})
-      game = game_fixture(%{name: "Catán"})
-      add_game_to_section(section, game)
-
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
-
-      refute has_element?(lv, "button[aria-label='Ordenar juegos']")
-    end
-
-    test "Listo exits the mode and Deshacer restores the prior order", %{conn: conn} do
+    test "a member row shows the game cover, and an empty frame when there is none", %{conn: conn} do
       section = section_fixture(%{kind: :manual, sort: :manual})
-      first = game_fixture(%{name: "Primero"})
-      second = game_fixture(%{name: "Segundo"})
-      add_game_to_section(section, first, 1)
-      add_game_to_section(section, second, 2)
 
-      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{section.id}")
-      lv |> element("button[aria-label='Ordenar juegos']") |> render_click()
-      lv |> element("#reorder-member-#{first.id} button[aria-label='Reordenar']") |> render_click()
+      with_cover =
+        game_fixture(%{
+          name: "Con tapa",
+          thumbnail_url: "https://images.test.invalid/games/con-tapa.webp"
+        })
 
-      lv
-      |> element("button[aria-label='Bajar Primero']")
-      |> render_click()
+      without_cover = game_fixture(%{name: "Sin tapa", thumbnail_url: nil})
+      add_game_to_section(section, with_cover, 1)
+      add_game_to_section(section, without_cover, 2)
 
-      html = lv |> element("button", "Listo") |> render_click()
+      {:ok, _lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
 
-      refute has_element?(lv, "#section-members-reorder")
-      assert html =~ "Orden guardado"
+      covered =
+        html |> String.split(~s(id="section-member-#{with_cover.id}"), parts: 2) |> Enum.at(1)
 
-      order_after_move = Enum.map(Sections.section_members(section), & &1.game_id)
-      assert order_after_move == [second.id, first.id]
+      assert covered =~ ~s(src="https://images.test.invalid/games/con-tapa.webp")
+      assert covered =~ "pk-admin-row__cover"
+      assert covered =~ "Con tapa"
 
-      lv |> element("button[phx-click='undo-reorder']") |> render_click()
+      bare =
+        html |> String.split(~s(id="section-member-#{without_cover.id}"), parts: 2) |> Enum.at(1)
 
-      order_after_undo = Enum.map(Sections.section_members(section), & &1.game_id)
-      assert order_after_undo == [first.id, second.id]
+      refute bare =~ "<img"
+      assert bare =~ "pk-admin-row__cover"
+      assert bare =~ "Sin tapa"
     end
 
     test "Quitar de la fila removes at once, with a Deshacer snackbar and no dialog", %{conn: conn} do
@@ -1494,7 +1436,9 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
       assert html =~ "Catán"
-      assert html =~ "Quitar de la fila"
+      assert html =~ "hero-trash"
+      assert html =~ "Quitar Catán de la fila"
+      refute html =~ "Quitar de la fila"
 
       html =
         lv
@@ -1503,9 +1447,40 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
 
       refute has_element?(lv, "#section-member-#{game.id}")
       assert html =~ "quitado de la fila"
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ ~s(data-timeout="3000")
       refute html =~ "pk-admin-dialog"
       refute html =~ "pk-admin-action--peligro"
+    end
+
+    test "a hand-picked section can be deleted from its own page", %{conn: conn} do
+      section = section_fixture(%{name: "Fila para borrar", kind: :manual, sort: :manual})
+
+      {:ok, lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
+
+      assert html =~ "Eliminar Fila para borrar"
+      refute html =~ "confirm-delete-section-dialog"
+
+      html = lv |> element("button[aria-label='Eliminar Fila para borrar']") |> render_click()
+      assert html =~ "confirm-delete-section-dialog"
+      assert html =~ "¿Eliminar Fila para borrar?"
+
+      {:ok, _index, index_html} =
+        lv
+        |> element("#confirm-delete-section-dialog button", "Eliminar")
+        |> render_click()
+        |> follow_redirect(conn, ~p"/admin/secciones")
+
+      refute index_html =~ "Fila para borrar"
+      refute Repo.get(Section, section.id)
+    end
+
+    test "an automatic section has no delete control", %{conn: conn} do
+      section = section_fixture(%{name: "Recientes de prueba", kind: :recent, sort: :recent})
+
+      {:ok, _lv, html} = live(conn, ~p"/admin/secciones/#{section.id}")
+
+      refute html =~ "Eliminar Recientes de prueba"
     end
 
     test "Deshacer restores the removed member", %{conn: conn} do
@@ -1543,6 +1518,40 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
         |> render_click()
 
       assert html =~ "La sección destacada ya tiene 20 juegos. Quitá uno para agregar otro."
+    end
+  end
+
+  describe "Outlet" do
+    setup :register_and_log_in_staff
+
+    test "the Web list tags Outlet as venta", %{conn: conn} do
+      {:ok, _lv, html} = live(conn, ~p"/admin/secciones")
+
+      assert html =~ "Outlet"
+      assert html =~ "venta"
+    end
+
+    test "picking a game asks for the price and then lists it", %{conn: conn} do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Splendor en venta"})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{outlet.id}")
+      lv |> form("#section-member-search", %{q: "Splendor en venta"}) |> render_change()
+      lv |> element("#section-search-result-#{game.id}") |> render_click()
+
+      assert has_element?(lv, "#outlet-price-sheet")
+
+      html =
+        lv
+        |> form("#outlet-price-form", %{"price" => "15000", "game-id" => to_string(game.id)})
+        |> render_submit()
+
+      assert html =~ "Splendor en venta"
+      assert html =~ "$15.000"
+      assert html =~ "hero-currency-dollar"
+      assert html =~ "Precio de Splendor en venta"
+      refute html =~ ">Precio<"
+      assert Sections.outlet_price(game.id) == 15_000
     end
   end
 end

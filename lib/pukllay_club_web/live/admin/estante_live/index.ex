@@ -40,10 +40,10 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
 
   Header: a 44px A3 Pendientes icon carrying D-19g's count badge
   (`Shelves.unplaced_copies/0`'s length — the SAME source the dashboard
-  box reads, so the two counts can never disagree) followed by the
-  Administrar estantes gear. Both navigate to routes plan 01.8.2-18
-  creates — rendered as plain string `navigate` paths (not `~p`, which
-  would fail to compile against a route that does not exist yet).
+  box reads, so the two counts can never disagree), then a plus that
+  opens Administrar estantes to add a shelf. Order, rename, and delete
+  happen on this list: each shelf row has a drag handle, a pencil, and
+  a trash icon.
 
   Subscribes to `"admin:estantes"` (mirrors `Admin.GameLive.Index`'s
   `"admin:games"` subscription) and re-reads live per D-11: a broadcast
@@ -87,8 +87,12 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       |> assign(:suggestions, [])
       |> assign(:recent_searches, [])
       |> assign(:selected_copy, nil)
+      |> assign(:open_shelf, nil)
       |> assign(:copies, [])
       |> assign(:copy_counts, %{})
+      |> assign(:shelves, [])
+      |> assign(:shelf_counts, %{})
+      |> assign(:shelf_previews, %{})
       |> assign(:pending_count, pending_count())
       |> assign(:donde_va, nil)
       |> assign(:que_va_aca, nil)
@@ -97,8 +101,14 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       |> assign(:undo_snapshot, nil)
       |> assign(:action_snackbar, nil)
       |> assign(:landed_copy_id, nil)
+      |> assign(:revealed_copy_id, nil)
+      |> assign(:revealed_shelf_id, nil)
+      |> assign(:name_sheet, nil)
+      |> assign(:confirm_delete, nil)
+      |> assign(:deleted_shelf, nil)
+      |> assign(:info_snackbar, nil)
 
-    {:ok, apply_copy_param(socket, params)}
+    {:ok, socket |> load_board() |> apply_copy_param(params)}
   end
 
   defp apply_copy_param(socket, %{"copy" => raw_id}) do
@@ -138,6 +148,45 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   @impl true
   def handle_event("clear", _params, socket) do
     {:noreply, reset_to_idle(socket)}
+  end
+
+  @impl true
+  def handle_event("open-shelf", %{"shelf-id" => raw_id}, socket) do
+    case parse_id(raw_id) do
+      nil ->
+        {:noreply, socket}
+
+      shelf_id ->
+        shelf = Shelves.get_shelf!(shelf_id)
+
+        {:noreply,
+         socket
+         |> assign(:selected_copy, nil)
+         |> assign(:query, "")
+         |> assign(:suggestions, [])
+         |> assign(:open_shelf, shelf)
+         |> load_rail(%{shelf_id: shelf.id})}
+    end
+  end
+
+  @impl true
+  def handle_event("close-shelf", _params, socket) do
+    {:noreply, reset_to_idle(socket)}
+  end
+
+  @impl true
+  def handle_event("add-to-shelf", _params, socket) do
+    shelf = socket.assigns.open_shelf
+    copies = socket.assigns.copies
+
+    {:noreply,
+     assign(socket, :que_va_aca, %{
+       shelf_id: shelf.id,
+       index: length(copies),
+       query: "",
+       results: [],
+       snapshot_ids: Enum.map(copies, & &1.id)
+     })}
   end
 
   # ------------------------------------------------------------------
@@ -197,8 +246,13 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
         {:noreply, socket}
 
       index ->
-        shelf = socket.assigns.donde_va.estante
-        {:noreply, commit_donde_va(socket, shelf.id, index)}
+        case socket.assigns.donde_va do
+          %{estante: %{id: shelf_id}} ->
+            {:noreply, commit_donde_va(socket, shelf_id, index)}
+
+          _ ->
+            {:noreply, socket}
+        end
     end
   end
 
@@ -283,8 +337,19 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   # ------------------------------------------------------------------
 
   @impl true
-  def handle_event("open-cover-options", %{"copy-id" => _id}, socket) do
-    {:noreply, assign(socket, :cover_options_open, true)}
+  def handle_event("open-cover-options", %{"copy-id" => raw_id}, socket) do
+    case parse_id(raw_id) do
+      nil ->
+        {:noreply, assign(socket, :cover_options_open, true)}
+
+      id ->
+        {:noreply,
+         socket
+         |> assign(:selected_copy, Shelves.get_copy!(id))
+         |> assign(:cover_options_open, true)}
+    end
+  rescue
+    Ecto.NoResultsError -> {:noreply, socket}
   end
 
   @impl true
@@ -293,11 +358,153 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   end
 
   @impl true
+  def handle_event("ask-quitar", %{"copy-id" => raw_id}, socket) do
+    copy =
+      case parse_id(raw_id) do
+        nil ->
+          socket.assigns.selected_copy
+
+        id ->
+          Enum.find(socket.assigns.copies, &(&1.id == id)) || Shelves.get_copy!(id)
+      end
+
+    {:noreply,
+     socket
+     |> assign(:cover_options_open, false)
+     |> assign(:confirm_remove, copy)}
+  end
+
+  @impl true
   def handle_event("ask-quitar", _params, socket) do
     {:noreply,
      socket
      |> assign(:cover_options_open, false)
      |> assign(:confirm_remove, socket.assigns.selected_copy)}
+  end
+
+  @impl true
+  def handle_event("reveal-copy", %{"id" => raw_id}, socket) do
+    {:noreply, assign(socket, :revealed_copy_id, parse_id(raw_id))}
+  end
+
+  @impl true
+  def handle_event("move-up", %{"shelf-id" => raw_id}, socket), do: move_board_shelf(socket, raw_id, :up)
+
+  @impl true
+  def handle_event("move-up", %{"copy-id" => raw_id}, socket), do: move_copy(socket, raw_id, :up)
+
+  @impl true
+  def handle_event("move-down", %{"shelf-id" => raw_id}, socket), do: move_board_shelf(socket, raw_id, :down)
+
+  @impl true
+  def handle_event("move-down", %{"copy-id" => raw_id}, socket), do: move_copy(socket, raw_id, :down)
+
+  @impl true
+  def handle_event("reveal-shelf", %{"id" => raw_id}, socket) do
+    {:noreply, assign(socket, :revealed_shelf_id, parse_id(raw_id))}
+  end
+
+  @impl true
+  def handle_event("open-new-shelf", _params, socket) do
+    next_name = "Estante #{length(socket.assigns.shelves) + 1}"
+
+    {:noreply,
+     socket
+     |> assign(:confirm_delete, nil)
+     |> assign(:name_sheet, %{mode: :new, shelf: nil, name: next_name, error: nil})}
+  end
+
+  @impl true
+  def handle_event("open-edit-shelf", %{"shelf-id" => raw_id}, socket) do
+    case find_board_shelf(socket, raw_id) do
+      nil ->
+        {:noreply, socket}
+
+      shelf ->
+        {:noreply,
+         socket
+         |> assign(:confirm_delete, nil)
+         |> assign(:name_sheet, %{mode: :edit, shelf: shelf, name: shelf.name, error: nil})}
+    end
+  end
+
+  @impl true
+  def handle_event("close-name-sheet", _params, socket) do
+    {:noreply, assign(socket, :name_sheet, nil)}
+  end
+
+  @impl true
+  def handle_event("validate-name", %{"name" => name}, socket) do
+    {:noreply, update(socket, :name_sheet, fn sheet -> %{sheet | name: name, error: nil} end)}
+  end
+
+  @impl true
+  def handle_event("save-name", %{"name" => name}, socket) do
+    case socket.assigns.name_sheet do
+      %{mode: :new} -> {:noreply, create_board_shelf(socket, name)}
+      %{mode: :edit, shelf: shelf} -> {:noreply, rename_board_shelf(socket, shelf, name)}
+    end
+  end
+
+  @impl true
+  def handle_event("ask-delete", %{"shelf-id" => raw_id}, socket) do
+    case find_board_shelf(socket, raw_id) do
+      nil -> {:noreply, socket}
+      shelf -> {:noreply, ask_delete_shelf(socket, shelf)}
+    end
+  end
+
+  @impl true
+  def handle_event("cancel-delete", _params, socket) do
+    {:noreply, assign(socket, :confirm_delete, nil)}
+  end
+
+  @impl true
+  def handle_event("confirm-delete", _params, socket) do
+    shelf = socket.assigns.confirm_delete.shelf
+
+    case Shelves.delete_shelf(shelf) do
+      {:ok, snapshot} ->
+        {:noreply,
+         socket
+         |> assign(:confirm_delete, nil)
+         |> assign(:name_sheet, nil)
+         |> assign(:deleted_shelf, snapshot)
+         |> load_board()}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, :confirm_delete, nil)}
+    end
+  end
+
+  @impl true
+  def handle_event("undo-delete", _params, socket) do
+    case socket.assigns.deleted_shelf do
+      nil ->
+        {:noreply, socket}
+
+      snapshot ->
+        case Shelves.restore_deleted_shelf(snapshot) do
+          {:ok, _shelf} ->
+            {:noreply, socket |> assign(:deleted_shelf, nil) |> load_board()}
+
+          {:error, _reason} ->
+            {:noreply,
+             socket
+             |> assign(:deleted_shelf, nil)
+             |> put_flash(:error, "No se pudo deshacer: ya existe un estante con ese nombre.")}
+        end
+    end
+  end
+
+  @impl true
+  def handle_event("dismiss-delete-snackbar", _params, socket) do
+    {:noreply, assign(socket, :deleted_shelf, nil)}
+  end
+
+  @impl true
+  def handle_event("dismiss-info-snackbar", _params, socket) do
+    {:noreply, assign(socket, :info_snackbar, nil)}
   end
 
   @impl true
@@ -316,15 +523,20 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
          socket
          |> assign(:confirm_remove, nil)
          |> assign(:undo_snapshot, %{copy_id: removed.id, shelf_id: previous.shelf_id, position: previous.position})
+         |> clear_flash()
          |> assign(:action_snackbar, %{
            id: "estantes-action-snackbar",
+           kind: "success",
            message: "Juego quitado del estante",
            action: %{label: "Deshacer", event: "undo-place"}
          })
-         |> reset_to_idle()}
+         |> stay_on_shelf()}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, :confirm_remove, nil)}
+        {:noreply,
+         socket
+         |> assign(:confirm_remove, nil)
+         |> put_flash(:error, "No se pudo quitar el juego.")}
     end
   end
 
@@ -359,9 +571,14 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     {:noreply, reconcile_selection(socket, shelf_id)}
   end
 
-  # No copy currently selected — nothing on screen can be stale, only the
-  # Pendientes badge (already refreshed above) can have changed.
-  defp reconcile_selection(%{assigns: %{selected_copy: nil}} = socket, _shelf_id), do: socket
+  # No copy selected. The salon board still needs fresh counts, and an
+  # open estante needs its rail re-read when that estante changed.
+  defp reconcile_selection(%{assigns: %{selected_copy: nil, open_shelf: %{id: open_id}}} = socket, shelf_id) do
+    socket = load_board(socket)
+    if open_id == shelf_id, do: load_rail(socket, %{shelf_id: open_id}), else: socket
+  end
+
+  defp reconcile_selection(%{assigns: %{selected_copy: nil}} = socket, _shelf_id), do: load_board(socket)
 
   defp reconcile_selection(%{assigns: %{selected_copy: %{shelf_id: current}}} = socket, shelf_id)
        when current != shelf_id do
@@ -396,6 +613,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   defp reload_rail(socket, copy) do
     socket
     |> assign(:selected_copy, copy)
+    |> assign(:open_shelf, copy.shelf)
     |> load_rail(copy)
   end
 
@@ -418,6 +636,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       |> assign(:cover_options_open, false)
       |> assign(:que_va_aca, nil)
       |> assign(:landed_copy_id, nil)
+      |> assign(:open_shelf, copy.shelf)
       |> load_rail(copy)
 
     # D-00c (estante-ui-restart decision 36): a game with no spot opens
@@ -440,6 +659,38 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     |> assign(:copy_counts, Shelves.counts_for_games(game_ids))
   end
 
+  defp stay_on_shelf(%{assigns: %{open_shelf: %{id: shelf_id}}} = socket) do
+    socket
+    |> assign(:selected_copy, nil)
+    |> assign(:query, "")
+    |> assign(:suggestions, [])
+    |> assign(:cover_options_open, false)
+    |> assign(:revealed_copy_id, nil)
+    |> load_rail(%{shelf_id: shelf_id})
+  end
+
+  defp stay_on_shelf(socket), do: reset_to_idle(socket)
+
+  defp move_copy(socket, raw_id, direction) do
+    copies = socket.assigns.copies
+
+    with id when is_integer(id) <- parse_id(raw_id),
+         index when is_integer(index) <- Enum.find_index(copies, &(&1.id == id)),
+         target when is_integer(target) <- shift_index(index, direction, length(copies)),
+         %{id: shelf_id} <- socket.assigns.open_shelf do
+      case Shelves.place_copy(id, shelf_id, target) do
+        {:ok, _} -> {:noreply, load_rail(socket, %{shelf_id: shelf_id})}
+        {:error, _} -> {:noreply, socket}
+      end
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp shift_index(index, :up, _total) when index > 0, do: index - 1
+  defp shift_index(index, :down, total) when index < total - 1, do: index + 1
+  defp shift_index(_index, _direction, _total), do: :edge
+
   defp reset_to_idle(socket) do
     socket
     |> assign(:selected_copy, nil)
@@ -451,17 +702,16 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     |> assign(:donde_va, nil)
     |> assign(:que_va_aca, nil)
     |> assign(:landed_copy_id, nil)
+    |> assign(:open_shelf, nil)
+    |> load_board()
   end
 
   defp open_donde_va(socket, copy) do
     assign(socket, :donde_va, PlacementSheet.open(copy))
   end
 
-  # `PlacementSheet.pick_estante/2`/`pick_copy/2` return `{:commit, ...}`
-  # for an empty estante (decision 35) or `{:choose_slot, state}` once
-  # the "+" rail is loaded for staff to pick the exact spot.
+  # Picking an estante places the copy at the end of it and closes.
   defp apply_donde_va_pick(socket, {:commit, shelf_id, index}), do: commit_donde_va(socket, shelf_id, index)
-  defp apply_donde_va_pick(socket, {:choose_slot, donde_va}), do: assign(socket, :donde_va, donde_va)
 
   defp commit_donde_va(socket, shelf_id, index) do
     copy = socket.assigns.donde_va.copy
@@ -501,15 +751,17 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           shelf_id: previous_shelf_id,
           position: previous_position
         })
+        |> clear_flash()
         |> assign(:action_snackbar, %{
           id: "estantes-action-snackbar",
+          kind: "success",
           message: message,
           action: %{label: "Deshacer", event: "undo-place"}
         })
         |> assign(:landed_copy_id, fresh.id)
 
       {:error, _reason} ->
-        socket
+        put_flash(socket, :error, "No se pudo ubicar el juego.")
     end
   end
 
@@ -522,7 +774,15 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     load_rail(socket, socket.assigns.selected_copy)
   end
 
-  defp refresh_after_write(socket, _fresh), do: socket
+  defp refresh_after_write(%{assigns: %{open_shelf: %{id: shelf_id}}} = socket, %{shelf_id: shelf_id} = fresh) do
+    socket
+    |> assign(:selected_copy, fresh)
+    |> assign(:query, fresh.game.name)
+    |> load_board()
+    |> load_rail(fresh)
+  end
+
+  defp refresh_after_write(socket, _fresh), do: load_board(socket)
 
   defp maybe_show_restored(%{assigns: %{selected_copy: %{id: id}}} = socket, %{id: id} = restored) do
     fresh = Shelves.get_copy!(restored.id)
@@ -534,7 +794,18 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     load_rail(socket, socket.assigns.selected_copy)
   end
 
-  defp maybe_show_restored(socket, _restored), do: socket
+  defp maybe_show_restored(%{assigns: %{open_shelf: %{id: shelf_id}}} = socket, %{shelf_id: shelf_id} = restored) do
+    fresh = Shelves.get_copy!(restored.id)
+
+    socket
+    |> assign(:selected_copy, fresh)
+    |> load_board()
+    |> load_rail(fresh)
+  end
+
+  defp maybe_show_restored(socket, _restored), do: load_board(socket)
+
+  defp parse_id(id) when is_integer(id), do: id
 
   defp parse_id(id) when is_binary(id) do
     case Integer.parse(id) do
@@ -544,6 +815,87 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
   end
 
   defp parse_id(_non_binary), do: nil
+
+  defp find_board_shelf(socket, raw_id) do
+    case parse_id(raw_id) do
+      nil -> nil
+      id -> Enum.find(socket.assigns.shelves, &(&1.id == id))
+    end
+  end
+
+  defp ask_delete_shelf(socket, shelf) do
+    count = Map.get(socket.assigns.shelf_counts, shelf.id, 0)
+
+    socket
+    |> assign(:name_sheet, nil)
+    |> assign(:confirm_delete, %{shelf: shelf, count: count})
+  end
+
+  defp create_board_shelf(socket, name) do
+    case Shelves.create_shelf(%{name: name}) do
+      {:ok, _shelf} ->
+        socket
+        |> assign(:name_sheet, nil)
+        |> assign(:info_snackbar, %{message: "Estante creado"})
+        |> load_board()
+
+      {:error, changeset} ->
+        error = changeset.errors |> translate_errors(:name) |> List.first()
+        update(socket, :name_sheet, fn sheet -> %{sheet | name: name, error: error} end)
+    end
+  end
+
+  defp rename_board_shelf(socket, shelf, name) do
+    case Shelves.rename_shelf(shelf, name) do
+      {:ok, _shelf} ->
+        socket = socket |> assign(:name_sheet, nil) |> load_board()
+
+        if shelf.name == name,
+          do: socket,
+          else: assign(socket, :info_snackbar, %{message: "Nombre guardado"})
+
+      {:error, changeset} ->
+        error = changeset.errors |> translate_errors(:name) |> List.first()
+        update(socket, :name_sheet, fn sheet -> %{sheet | name: name, error: error} end)
+    end
+  end
+
+  defp name_sheet_title(%{mode: :new}), do: "Nuevo estante"
+  defp name_sheet_title(%{mode: :edit}), do: "Editar estante"
+
+  defp name_sheet_commit(%{mode: :new}), do: "Crear estante"
+  defp name_sheet_commit(%{mode: :edit}), do: "Guardar"
+
+  defp name_sheet_subtitle(%{mode: :new}, shelves, _counts), do: "#{length(shelves)} estantes"
+
+  defp name_sheet_subtitle(%{mode: :edit, shelf: shelf}, _shelves, counts) do
+    "#{Map.get(counts, shelf.id, 0)} juegos"
+  end
+
+  defp move_board_shelf(socket, raw_id, direction) do
+    case parse_id(raw_id) do
+      nil ->
+        {:noreply, socket}
+
+      id ->
+        {:ok, _shelf} = id |> Shelves.get_shelf!() |> Shelves.move_shelf(direction)
+        {:noreply, load_board(socket)}
+    end
+  end
+
+  defp load_board(socket) do
+    shelves = Shelves.list_shelves()
+
+    socket
+    |> assign(:shelves, shelves)
+    |> assign(:shelf_counts, Shelves.counts_for_shelves(Enum.map(shelves, & &1.id)))
+    |> assign(:shelf_previews, Shelves.preview_covers_by_shelf(4))
+    |> assign(:pending_count, pending_count())
+  end
+
+  defp shelf_count_label(0), do: "Vacío"
+  defp shelf_count_label(1), do: "1 caja"
+  defp shelf_count_label(count), do: "#{count} cajas"
 
   defp pending_count, do: length(Shelves.unplaced_copies())
 
@@ -569,28 +921,42 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
     end
   end
 
+  # Visible second line of a shelf row: where the box sits, and the
+  # facts staff use to tell two covers apart (players, time, year).
+  defp shelf_game_meta(copy, index, total_on_shelf, copy_counts) do
+    caja = "caja #{index + 1} de #{total_on_shelf}"
+    total_for_game = Map.get(copy_counts, copy.game_id, 1)
+
+    place =
+      if total_for_game > 1 do
+        "copia #{copy.number} de #{total_for_game}, #{caja}"
+      else
+        caja
+      end
+
+    [place, players_text(copy.game), tiempo_text(copy.game), year_text(copy.game)]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+
+  defp players_text(%{min_players: nil}), do: nil
+
+  defp players_text(%{min_players: min, max_players: max}) when is_nil(max) or min == max, do: "#{min} jugadores"
+
+  defp players_text(%{min_players: min, max_players: max}), do: "#{min}-#{max} jugadores"
+
+  defp tiempo_text(%{min_playtime: nil, max_playtime: nil, playing_time: nil}), do: nil
+  defp tiempo_text(%{min_playtime: nil, max_playtime: nil, playing_time: minutes}), do: "#{minutes} min"
+  defp tiempo_text(%{min_playtime: nil, max_playtime: max}), do: "#{max} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: nil}), do: "#{min} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: max}) when min == max, do: "#{min} min"
+  defp tiempo_text(%{min_playtime: min, max_playtime: max}), do: "#{min}-#{max} min"
+
+  defp year_text(%{year_published: nil}), do: nil
+  defp year_text(%{year_published: year}), do: to_string(year)
+
   defp push_recent_list(recent, copy) do
     Enum.take([copy | Enum.reject(recent, &(&1.id == copy.id))], @max_recent)
-  end
-
-  # A "+" slot's accessible name (sketch 069, "Poner un juego entre X y
-  # Y" / "...al principio de..." / "...al final de..."). `copies` is
-  # whichever rail the slot sits in (the donde-va sheet's chosen estante,
-  # or the page's own answered rail).
-  defp slot_label([], _index, estante_name), do: "Poner al principio de #{estante_name}"
-
-  defp slot_label(copies, 0, _estante_name) do
-    "Poner antes de #{hd(copies).game.name}"
-  end
-
-  defp slot_label(copies, index, estante_name) when index == length(copies) do
-    "Poner después de #{List.last(copies).game.name} en #{estante_name}"
-  end
-
-  defp slot_label(copies, index, _estante_name) do
-    before = Enum.at(copies, index - 1)
-    after_ = Enum.at(copies, index)
-    "Poner entre #{before.game.name} y #{after_.game.name}"
   end
 
   @impl true
@@ -608,7 +974,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           id="estantes-page"
           phx-hook="AdminRail"
           class="pk-estantes"
-          data-raised={to_string(@selected_copy != nil)}
+          data-raised={to_string(@open_shelf != nil)}
         >
           <%!-- The header icons come BEFORE the title in DOM order and are
           absolutely positioned (`.pk-estantes-header-actions`, `.pk-estantes`
@@ -621,7 +987,21 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
           `01.8.2-13`'s own Task 3 harness run). Visual order (title left,
           icons right) is unaffected — it is drawn purely by
           `position: absolute`, not by DOM order. --%>
-          <div class="pk-estantes-header-actions">
+          <div :if={@open_shelf} class="pk-estantes-shelf-head">
+            <button
+              type="button"
+              id="estantes-back"
+              class="pk-admin-back-row"
+              data-pk-pressable="true"
+              phx-click="close-shelf"
+            >
+              <.icon name="hero-chevron-left-mini" class="size-5" />
+              <span>Volver</span>
+            </button>
+            <h1 class="pk-admin-page-title">{@open_shelf.name}</h1>
+          </div>
+
+          <div :if={is_nil(@open_shelf)} class="pk-estantes-header-actions">
             <span class="pk-estantes-icon-badge">
               <AdminComponents.action
                 anatomy="a3"
@@ -642,19 +1022,15 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
             <AdminComponents.action
               anatomy="a3"
               role="terciaria"
-              aria-label="Administrar estantes"
-              navigate="/admin/estantes/administrar"
+              aria-label="Agregar un estante"
+              phx-click="open-new-shelf"
             >
-              <.icon name="hero-cog-6-tooth" class="size-5" />
+              <.icon name="hero-plus" class="size-5" />
             </AdminComponents.action>
           </div>
-          <h1 class="pk-admin-page-title pk-estantes-title">Estantes</h1>
+          <h1 :if={is_nil(@open_shelf)} class="pk-admin-page-title pk-estantes-title">Estantes</h1>
 
-          <div :if={is_nil(@selected_copy)} class="pk-estantes-hero">
-            <p class="pk-estantes-prompt">¿Qué juego buscás?</p>
-          </div>
-
-          <div id="estantes-search-wrap" class="pk-estantes-search-wrap">
+          <div :if={is_nil(@open_shelf)} id="estantes-search-wrap" class="pk-estantes-search-wrap">
             <form id="estantes-search-form" phx-change="search" class="pk-estantes-search">
               <input
                 type="text"
@@ -715,74 +1091,194 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
             </form>
           </div>
 
-          <div :if={is_nil(@selected_copy)} class="pk-estantes-spacer-bottom"></div>
+          <div
+            :if={is_nil(@open_shelf)}
+            id="estantes-board"
+            class="pk-estantes-board"
+            phx-hook="AdminReorder"
+          >
+            <p :if={@shelves == []} class="pk-admin-empty-note">
+              Todavía no hay estantes. Tocá + para crear uno.
+            </p>
 
-          <div :if={@selected_copy} class="pk-estantes-answer">
-            <div :if={@selected_copy.shelf} class="pk-estantes-estante-context">
-              <.icon name="hero-archive-box" class="size-4" />
-              <span>{@selected_copy.shelf.name}</span>
+            <.link
+              :if={@pending_count > 0}
+              id="estantes-sin-ubicar"
+              navigate={~p"/admin/estantes/pendientes"}
+              class="pk-estantes-queue"
+              data-pk-pressable="true"
+            >
+              <span class="pk-admin-status-dot pk-admin-status-dot--sin_lugar" aria-hidden="true"></span>
+              <span>Sin ubicar · {@pending_count}</span>
+            </.link>
+
+            <div
+              :for={shelf <- @shelves}
+              id={"reorder-shelf-#{shelf.id}"}
+              class="pk-estantes-board-row"
+              data-pk-reorder-row
+            >
+              <button
+                type="button"
+                class="pk-admin-reorder-row__handle"
+                data-pk-pressable="true"
+                aria-label="Reordenar"
+                phx-click={JS.push("reveal-shelf", value: %{id: shelf.id})}
+              >
+                <.icon name="hero-bars-3" class="size-5" />
+              </button>
+              <div
+                :if={@revealed_shelf_id == shelf.id}
+                class="pk-admin-reorder-row__arrows"
+                role="group"
+                aria-label="Orden"
+              >
+                <button
+                  type="button"
+                  class="pk-admin-reorder-row__arrow"
+                  data-pk-pressable="true"
+                  aria-label={"Subir #{shelf.name}"}
+                  phx-click={JS.push("move-up", value: %{"shelf-id" => shelf.id})}
+                >
+                  <.icon name="hero-arrow-up" class="size-4" />
+                </button>
+                <button
+                  type="button"
+                  class="pk-admin-reorder-row__arrow"
+                  data-pk-pressable="true"
+                  aria-label={"Bajar #{shelf.name}"}
+                  phx-click={JS.push("move-down", value: %{"shelf-id" => shelf.id})}
+                >
+                  <.icon name="hero-arrow-down" class="size-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                id={"estantes-shelf-#{shelf.id}"}
+                class="pk-estantes-shelf"
+                data-pk-pressable="true"
+                phx-click="open-shelf"
+                phx-value-shelf-id={shelf.id}
+              >
+                <span class="pk-estantes-shelf__top">
+                  <span class="pk-estantes-shelf__name">{shelf.name}</span>
+                  <span class="pk-estantes-shelf__count">
+                    {shelf_count_label(Map.get(@shelf_counts, shelf.id, 0))}
+                  </span>
+                </span>
+                <span
+                  :if={Map.get(@shelf_previews, shelf.id, []) != []}
+                  class="pk-estantes-strip"
+                  aria-hidden="true"
+                >
+                  <span
+                    :for={cover <- Map.get(@shelf_previews, shelf.id, [])}
+                    class="pk-estantes-strip__box"
+                  >
+                    <img :if={cover.thumbnail_url} src={cover.thumbnail_url} alt="" />
+                  </span>
+                </span>
+              </button>
+              <span class="pk-admin-reorder-row__actions">
+                <button
+                  type="button"
+                  class="pk-admin-reorder-row__options"
+                  data-pk-pressable="true"
+                  aria-label={"Editar #{shelf.name}"}
+                  phx-click="open-edit-shelf"
+                  phx-value-shelf-id={shelf.id}
+                >
+                  <.icon name="hero-pencil" class="size-5" />
+                </button>
+                <button
+                  type="button"
+                  class="pk-admin-reorder-row__options pk-admin-reorder-row__options--danger"
+                  data-pk-pressable="true"
+                  aria-label={"Eliminar #{shelf.name}"}
+                  phx-click="ask-delete"
+                  phx-value-shelf-id={shelf.id}
+                >
+                  <.icon name="hero-trash" class="size-5" />
+                </button>
+              </span>
+            </div>
+          </div>
+
+          <div :if={@open_shelf} class="pk-estantes-answer">
+            <div :if={@copies == []} class="pk-estantes-empty">
+              <p>Este estante está vacío.</p>
             </div>
 
-            <div :if={@selected_copy.shelf} class="pk-rail-wrap">
-              <div class="pk-rail" id="estantes-rail">
-                <%= for {copy, index} <- Enum.with_index(@copies) do %>
-                  <button
-                    :if={copy.id == @selected_copy.id}
-                    type="button"
-                    class="pk-estantes-slot"
-                    data-pk-pressable="true"
-                    phx-click="open-que-va-aca"
-                    phx-value-index={index}
-                    aria-label={slot_label(@copies, index, @selected_copy.shelf.name)}
-                  >
-                    <span aria-hidden="true">+</span>
-                  </button>
-                  <button
-                    type="button"
-                    id={"estante-copy-#{copy.id}"}
-                    class={[
-                      "pk-poster-card",
-                      "pk-estantes-cover",
-                      copy.id == @selected_copy.id && "pk-estantes-cover--lifted",
-                      copy.id == @landed_copy_id && "pk-estantes-cover--landed"
-                    ]}
-                    data-pk-pressable="true"
-                    data-pk-rail-selected={to_string(copy.id == @selected_copy.id)}
-                    phx-click={
-                      if copy.id == @selected_copy.id, do: "open-cover-options", else: "pick-copy"
-                    }
-                    phx-value-copy-id={copy.id}
-                    aria-label={cover_alt(copy, index, length(@copies), @copy_counts)}
-                  >
-                    <span class="pk-estantes-cover__art">
-                      <img
-                        :if={copy.game.thumbnail_url}
-                        src={copy.game.thumbnail_url}
-                        alt=""
-                        class="pk-estantes-cover__img"
-                      />
-                      <span :if={!copy.game.thumbnail_url} class="pk-estantes-cover__fallback">
-                        <.icon name="hero-puzzle-piece" class="size-8" />
-                      </span>
+            <div
+              :if={@copies != []}
+              id="estantes-shelf-games"
+              class="pk-estantes-games"
+              phx-hook="AdminReorder"
+            >
+              <AdminComponents.reorder_row
+                :for={{copy, index} <- Enum.with_index(@copies)}
+                id={"estante-copy-#{copy.id}"}
+                revealed={@revealed_copy_id == copy.id}
+                on_reveal={JS.push("reveal-copy", value: %{id: copy.id})}
+                on_up={JS.push("move-up", value: %{"copy-id" => copy.id})}
+                on_down={JS.push("move-down", value: %{"copy-id" => copy.id})}
+                up_label={"Subir #{copy.game.name}"}
+                down_label={"Bajar #{copy.game.name}"}
+                class={@selected_copy && copy.id == @selected_copy.id && "pk-estantes-game--selected"}
+              >
+                <span
+                  class="pk-estantes-game__main"
+                  aria-label={cover_alt(copy, index, length(@copies), @copy_counts)}
+                  data-pk-rail-selected={to_string(@selected_copy && copy.id == @selected_copy.id)}
+                >
+                  <img
+                    :if={copy.game.thumbnail_url}
+                    src={copy.game.thumbnail_url}
+                    alt=""
+                    class="pk-admin-row__cover"
+                  />
+                  <span :if={!copy.game.thumbnail_url} class="pk-admin-row__cover" aria-hidden="true"></span>
+                  <span class="pk-admin-row__body">
+                    <span class="pk-admin-row__name">{copy.game.name}</span>
+                    <span class="pk-admin-row__meta">
+                      {shelf_game_meta(copy, index, length(@copies), @copy_counts)}
                     </span>
-                  </button>
-                  <button
-                    :if={copy.id == @selected_copy.id}
-                    type="button"
-                    class="pk-estantes-slot"
-                    data-pk-pressable="true"
-                    phx-click="open-que-va-aca"
-                    phx-value-index={index + 1}
-                    aria-label={slot_label(@copies, index + 1, @selected_copy.shelf.name)}
-                  >
-                    <span aria-hidden="true">+</span>
-                  </button>
-                <% end %>
-              </div>
+                  </span>
+                </span>
+                <.link
+                  navigate={~p"/juegos/#{copy.game}"}
+                  class="pk-estantes-game__icon"
+                  aria-label={"Ver ficha de #{copy.game.name}"}
+                >
+                  <.icon name="hero-eye" class="size-5" />
+                </.link>
+                <button
+                  type="button"
+                  class="pk-estantes-game__icon pk-estantes-game__icon--danger"
+                  data-pk-pressable="true"
+                  aria-label={"Quitar #{copy.game.name} del estante"}
+                  phx-click="ask-quitar"
+                  phx-value-copy-id={copy.id}
+                >
+                  <.icon name="hero-trash" class="size-5" />
+                </button>
+              </AdminComponents.reorder_row>
             </div>
           </div>
         </div>
       </div>
+
+      <button
+        :if={@open_shelf && is_nil(@que_va_aca) && is_nil(@donde_va) && !@cover_options_open}
+        type="button"
+        id="estantes-add"
+        class="pk-estantes-add"
+        data-pk-pressable="true"
+        phx-click="add-to-shelf"
+        aria-label="Poner un juego"
+      >
+        <.icon name="hero-plus" class="size-6" />
+      </button>
 
       <AdminComponents.placement_sheet :if={@donde_va} id="donde-va-sheet" state={@donde_va} />
 
@@ -790,29 +1286,34 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
         :if={@que_va_aca}
         id="que-va-aca-sheet"
         title="¿Qué juego va acá?"
-        subtitle={@selected_copy && @selected_copy.shelf && @selected_copy.shelf.name}
+        subtitle={
+          (@open_shelf && @open_shelf.name) ||
+            (@selected_copy && @selected_copy.shelf && @selected_copy.shelf.name)
+        }
         open
         on_close={JS.push("que-va-aca-close")}
         class="pk-estantes-sheet--full"
       >
-        <form
-          id="que-va-aca-search-form"
-          class="pk-donde-va-search"
-          phx-change="que-va-aca-search"
-          phx-submit="que-va-aca-search"
-        >
-          <input
-            type="text"
-            id="que-va-aca-search-input"
-            name="q"
-            value={@que_va_aca.query}
-            placeholder="Buscá el juego que va acá"
-            aria-label="Buscá el juego que va acá"
-            autocomplete="off"
-            phx-debounce="200"
-            onfocus="this.select()"
-          />
-        </form>
+        <:commit>
+          <form
+            id="que-va-aca-search-form"
+            class="pk-donde-va-search"
+            phx-change="que-va-aca-search"
+            phx-submit="que-va-aca-search"
+          >
+            <input
+              type="text"
+              id="que-va-aca-search-input"
+              name="q"
+              value={@que_va_aca.query}
+              placeholder="Buscá el juego que va acá"
+              aria-label="Buscá el juego que va acá"
+              autocomplete="off"
+              phx-debounce="200"
+              onfocus="this.select()"
+            />
+          </form>
+        </:commit>
 
         <div :if={@que_va_aca.query == ""} id="que-va-aca-unplaced">
           <AdminComponents.list_section_label>
@@ -898,9 +1399,70 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Index do
       <AdminComponents.snackbar
         :if={@action_snackbar}
         id={@action_snackbar.id}
+        kind={@action_snackbar.kind}
         message={@action_snackbar.message}
         action={@action_snackbar.action}
         on_close={JS.push("dismiss-action-snackbar")}
+      />
+
+      <AdminComponents.sheet
+        :if={@name_sheet}
+        id="shelf-name-sheet"
+        title={name_sheet_title(@name_sheet)}
+        subtitle={name_sheet_subtitle(@name_sheet, @shelves, @shelf_counts)}
+        open
+        on_close={JS.push("close-name-sheet")}
+      >
+        <form
+          id="shelf-name-form"
+          phx-change="validate-name"
+          phx-submit="save-name"
+          class="pk-admin-stacked-form"
+        >
+          <AdminComponents.field
+            id="shelf-name-input"
+            name="name"
+            type="text"
+            label="Nombre"
+            value={@name_sheet.name}
+            errors={if @name_sheet.error, do: [@name_sheet.error], else: []}
+            maxlength="40"
+            autocomplete="off"
+            onfocus="this.select()"
+          />
+          <p class="pk-admin-empty-note">Un nombre que se reconozca en el salón.</p>
+          <AdminComponents.action anatomy="a1" role="principal" type="submit">
+            {name_sheet_commit(@name_sheet)}
+          </AdminComponents.action>
+        </form>
+      </AdminComponents.sheet>
+
+      <AdminComponents.dialog
+        :if={@confirm_delete}
+        id="confirm-delete-shelf-dialog"
+        question={"¿Eliminar #{@confirm_delete.shelf.name}?"}
+        consequence={"Sus #{@confirm_delete.count} juegos quedan sin lugar hasta que los vuelvas a ubicar."}
+        verb="Eliminar"
+        open
+        on_confirm={JS.push("confirm-delete")}
+        on_cancel={JS.push("cancel-delete")}
+      />
+
+      <AdminComponents.snackbar
+        :if={@deleted_shelf}
+        id="delete-shelf-snackbar"
+        kind="success"
+        message="Estante eliminado"
+        action={%{label: "Deshacer", event: "undo-delete"}}
+        on_close={JS.push("dismiss-delete-snackbar")}
+      />
+
+      <AdminComponents.snackbar
+        :if={@info_snackbar}
+        id="estantes-info-snackbar"
+        kind="success"
+        message={@info_snackbar.message}
+        on_close={JS.push("dismiss-info-snackbar")}
       />
     </Layouts.app>
     """

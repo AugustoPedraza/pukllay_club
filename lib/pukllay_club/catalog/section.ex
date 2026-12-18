@@ -34,6 +34,7 @@ defmodule PukllayClub.Catalog.Section do
     field :subtitle, :string
     field :position, :integer
     field :featured, :boolean, default: false
+    field :outlet, :boolean, default: false
     field :hidden, :boolean, default: false
     field :kind, Ecto.Enum, values: @kinds
     field :rule_value, :string
@@ -48,7 +49,7 @@ defmodule PukllayClub.Catalog.Section do
   @doc false
   def changeset(section, attrs) do
     section
-    |> cast(attrs, [:name, :subtitle, :position, :featured, :hidden, :kind, :rule_value, :sort])
+    |> cast(attrs, [:name, :subtitle, :position, :featured, :outlet, :hidden, :kind, :rule_value, :sort])
     |> validate_required([:name, :position, :kind, :sort])
     |> validate_length(:name, max: 40)
     |> validate_length(:subtitle, max: 160)

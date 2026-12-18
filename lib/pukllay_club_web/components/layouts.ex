@@ -142,7 +142,9 @@ defmodule PukllayClubWeb.Layouts do
       "when true, wraps the header in a position: sticky shell that tints flat-translucent past " <>
         "a 40px scroll threshold (the .CatalogNav hook), and enables the nav_links/nav_search/" <>
         "subnav slots. false renders no hook attribute at all — the non-sticky path is byte-" <>
-        "compatible with pages that don't opt in."
+        "compatible with pages that don't opt in. `admin_chrome` pages also get the sticky " <>
+        "shell implicitly: every admin LiveView omits this attr, and their in-flow header used " <>
+        "to scroll away entirely (only returning at scrollTop 0)."
 
   attr :admin_chrome, :boolean,
     default: false,
@@ -256,7 +258,12 @@ defmodule PukllayClubWeb.Layouts do
     is never rewritten, so the browser receives the bare, unqualified
     ".CatalogNav" and fails with "unknown hook found for ..." at runtime.
     --%>
-    <div :if={@sticky} id="app-header" class="pk-header pk-header-sticky" phx-hook=".CatalogNav">
+    <div
+      :if={@sticky or @admin_chrome}
+      id="app-header"
+      class="pk-header pk-header-sticky"
+      phx-hook=".CatalogNav"
+    >
       <script :type={Phoenix.LiveView.ColocatedHook} name=".CatalogNav">
         export default {
           mounted() {
@@ -480,7 +487,7 @@ defmodule PukllayClubWeb.Layouts do
         current_scope={@current_scope}
       />
     </div>
-    <div :if={!@sticky} id="app-header" class="pk-header">
+    <div :if={!(@sticky or @admin_chrome)} id="app-header" class="pk-header">
       <.header_inner
         nav_links={@nav_links}
         nav_search={@nav_search}
@@ -636,7 +643,17 @@ defmodule PukllayClubWeb.Layouts do
       ),
       !@fullbleed && "px-4 sm:px-6 lg:px-8"
     ]}>
-      <div class="mx-auto space-y-4">
+      <div class={[
+        "mx-auto space-y-4",
+        @admin_chrome && "pk-admin-app",
+        staff_session?(@current_scope) && !@suppress_tab_bar && "pk-admin-has-tab-bar"
+      ]}>
+        <div :if={@admin_chrome} class="pk-admin-nav-skel" aria-hidden="true">
+          <span class="pk-admin-nav-skel__bar pk-admin-nav-skel__bar--title"></span>
+          <span class="pk-admin-nav-skel__bar"></span>
+          <span class="pk-admin-nav-skel__bar"></span>
+          <span class="pk-admin-nav-skel__bar pk-admin-nav-skel__bar--short"></span>
+        </div>
         {render_slot(@inner_block)}
       </div>
     </main>
@@ -663,6 +680,7 @@ defmodule PukllayClubWeb.Layouts do
       current_scope={@current_scope}
       active_tab={@active_tab}
       badges={@badges}
+      app={@admin_chrome}
     />
 
     <%!-- D-19c (plan 01.8.2-08 Task 2): the admin has exactly ONE feedback
@@ -687,16 +705,25 @@ defmodule PukllayClubWeb.Layouts do
   defp admin_flash(assigns) do
     ~H"""
     <AdminComponents.snackbar
-      :if={msg = Phoenix.Flash.get(@flash, :info)}
-      id="admin-snackbar-info"
+      :if={msg = Phoenix.Flash.get(@flash, :success)}
+      id="admin-snackbar-success"
+      kind="success"
       message={msg}
-      on_close={JS.push("lv:clear-flash", value: %{key: :info})}
+      on_close={JS.push("lv:clear-flash", value: %{key: :success})}
     />
     <AdminComponents.snackbar
       :if={msg = Phoenix.Flash.get(@flash, :error)}
       id="admin-snackbar-error"
+      kind="error"
       message={msg}
       on_close={JS.push("lv:clear-flash", value: %{key: :error})}
+    />
+    <AdminComponents.snackbar
+      :if={msg = Phoenix.Flash.get(@flash, :info)}
+      id="admin-snackbar-info"
+      kind="info"
+      message={msg}
+      on_close={JS.push("lv:clear-flash", value: %{key: :info})}
     />
     """
   end
@@ -747,13 +774,18 @@ defmodule PukllayClubWeb.Layouts do
         wordmark onto extra lines and the row inherits that height (debug
         header-height-wordmark-wrap). The lockup is a fixed-size composition;
         the search pill is the row's designated give. --%>
-        <div class="shrink-0">
+        <div class="shrink-0" inert={@search_expanded}>
           <.brand_logo />
         </div>
-        <nav :if={@crumb != []} class="pk-nav-crumb" aria-label="Ruta de navegación">
+        <nav
+          :if={@crumb != []}
+          class="pk-nav-crumb"
+          aria-label="Ruta de navegación"
+          inert={@search_expanded}
+        >
           {render_slot(@crumb)}
         </nav>
-        <div :if={@nav_links != []} class="pk-nav-links">
+        <div :if={@nav_links != []} class="pk-nav-links" inert={@search_expanded}>
           {render_slot(@nav_links)}
         </div>
         {render_slot(@nav_menu)}
@@ -812,6 +844,70 @@ defmodule PukllayClubWeb.Layouts do
   end
 
   @doc """
+  The list that opens under the header while a name is being typed.
+  Each row is the game itself, so a tap opens that game.
+
+  A game that is also for sale (`sale_price` set) is listed again below an
+  Outlet separator. That second row opens the sale page. Games that are
+  not for sale stay as a single row, and the separator stays hidden.
+  """
+  attr :open, :boolean, required: true
+  attr :query, :string, required: true
+  attr :games, :list, required: true
+
+  def search_suggestions(assigns) do
+    assigns = assign(assigns, :outlet, Enum.filter(assigns.games, &is_integer(&1.sale_price)))
+
+    ~H"""
+    <nav
+      :if={@open and @query != ""}
+      id="pk-search-suggestions"
+      class="pk-search-suggestions"
+      aria-label="Juegos que coinciden"
+    >
+      <.suggestion_row
+        :for={game <- @games}
+        id={"search-suggestion-#{game.id}"}
+        game={game}
+        sale={false}
+      />
+      <div :if={@outlet != []} id="pk-search-suggestions-outlet" class="pk-search-suggestions-sep">
+        <span>Outlet</span>
+      </div>
+      <.suggestion_row
+        :for={game <- @outlet}
+        id={"search-suggestion-outlet-#{game.id}"}
+        game={game}
+        sale={true}
+      />
+      <p :if={@games == []} class="pk-search-suggestions-empty">Ningún juego coincide.</p>
+    </nav>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :game, :map, required: true
+  attr :sale, :boolean, required: true
+
+  defp suggestion_row(assigns) do
+    ~H"""
+    <.link id={@id} navigate={suggestion_path(@game, @sale)} class="pk-search-suggestion min-h-11">
+      <span class="pk-search-suggestion-cover">
+        <img :if={@game.thumbnail_url} src={@game.thumbnail_url} alt="" class="pk-poster-img" />
+        <.icon :if={!@game.thumbnail_url} name="hero-puzzle-piece" class="size-5" />
+      </span>
+      <span class="pk-search-suggestion-name">{@game.name}</span>
+      <span :if={@sale} class="pk-search-suggestion-price">
+        {PukllayClub.Catalog.Sections.format_price(@game.sale_price)}
+      </span>
+    </.link>
+    """
+  end
+
+  defp suggestion_path(game, true), do: ~p"/juegos/#{game}?venta=1"
+  defp suggestion_path(game, false), do: ~p"/juegos/#{game}"
+
+  @doc """
   Desktop "Explorar categorías" mega-menu — trigger + backdrop + panel
   (SHELL-01, sketch 020 Round 2 items 4/5 + Round 3 alignment fix).
   Rendered via the `nav_menu` slot on `app/1`, threaded into `header_inner/1`
@@ -836,6 +932,10 @@ defmodule PukllayClubWeb.Layouts do
   """
   attr :rows, :list, required: true, doc: "one map per populated shelf: %{key:, title:, subtitle:}"
 
+  attr :inert, :boolean,
+    default: false,
+    doc: "true while the header search is open, so this trigger is not a second tap target behind the field"
+
   def category_menu(assigns) do
     ~H"""
     <button
@@ -844,6 +944,7 @@ defmodule PukllayClubWeb.Layouts do
       aria-expanded="false"
       aria-controls="pk-cat-menu"
       aria-label="Explorar categorías"
+      inert={@inert}
     >
       <.icon name="hero-squares-2x2" class="size-5" />
       <span class="pk-cat-trigger-label">Explorar categorías</span>
@@ -950,10 +1051,15 @@ defmodule PukllayClubWeb.Layouts do
   attr :current_scope, :map, default: nil
   attr :active_tab, :atom, default: nil
   attr :badges, :map, default: %{}
+  attr :app, :boolean, default: false
 
   def tab_bar(assigns) do
     ~H"""
-    <nav :if={staff_session?(@current_scope)} class="pk-admin-tab-bar" aria-label="Secciones de Admin">
+    <nav
+      :if={staff_session?(@current_scope)}
+      class={["pk-admin-tab-bar", @app && "pk-admin-tab-bar--app"]}
+      aria-label="Secciones de Admin"
+    >
       <.tab_bar_link to={~p"/admin"} active={@active_tab == :admin} icon="hero-home" label="Admin" />
       <.tab_bar_link
         to={~p"/admin/juegos"}

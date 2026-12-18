@@ -73,6 +73,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
      |> assign(:confirm_delete, nil)
      |> assign(:deleted_shelf, nil)
      |> assign(:reorder_mode, false)
+     |> assign(:reorder_from_board, false)
      |> assign(:revealed_shelf_id, nil)
      |> assign(:reorder_snapshot, nil)
      |> assign(:undo_snapshot, nil)
@@ -84,6 +85,22 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
   def handle_info({:estante_updated, _shelf_id}, socket) do
     {:noreply, load_shelves(socket)}
   end
+
+  @impl true
+  def handle_params(%{"ordenar" => "1"}, _uri, socket) do
+    if socket.assigns.shelves == [] or socket.assigns.reorder_mode do
+      {:noreply, socket}
+    else
+      {:noreply,
+       socket
+       |> assign(:reorder_mode, true)
+       |> assign(:reorder_from_board, true)
+       |> assign(:revealed_shelf_id, nil)
+       |> assign(:reorder_snapshot, Enum.map(socket.assigns.shelves, & &1.id))}
+    end
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, socket}
 
   # ------------------------------------------------------------------
   # The estante row's options sheet (D-19e)
@@ -110,6 +127,21 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
   def handle_event("open-new-shelf", _params, socket) do
     next_name = "Estante #{length(socket.assigns.shelves) + 1}"
     {:noreply, assign(socket, :name_sheet, %{mode: :new, shelf: nil, name: next_name, error: nil})}
+  end
+
+  @impl true
+  def handle_event("open-edit-shelf", %{"shelf-id" => raw_id}, socket) do
+    case shelf_from_id(socket, raw_id) do
+      nil ->
+        {:noreply, socket}
+
+      shelf ->
+        {:noreply,
+         socket
+         |> assign(:selected_shelf, nil)
+         |> assign(:confirm_delete, nil)
+         |> assign(:name_sheet, %{mode: :edit, shelf: shelf, name: shelf.name, error: nil})}
+    end
   end
 
   @impl true
@@ -151,14 +183,19 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
   # ------------------------------------------------------------------
 
   @impl true
-  def handle_event("ask-delete", _params, socket) do
-    shelf = socket.assigns.selected_shelf
-    count = Map.get(socket.assigns.counts, shelf.id, 0)
+  def handle_event("ask-delete", %{"shelf-id" => raw_id}, socket) do
+    case shelf_from_id(socket, raw_id) do
+      nil ->
+        {:noreply, socket}
 
-    {:noreply,
-     socket
-     |> assign(:selected_shelf, nil)
-     |> assign(:confirm_delete, %{shelf: shelf, count: count})}
+      shelf ->
+        {:noreply, ask_delete(socket, shelf)}
+    end
+  end
+
+  @impl true
+  def handle_event("ask-delete", _params, socket) do
+    {:noreply, ask_delete(socket, socket.assigns.selected_shelf)}
   end
 
   @impl true
@@ -230,12 +267,16 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
 
   @impl true
   def handle_event("done-reorder", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:reorder_mode, false)
-     |> assign(:revealed_shelf_id, nil)
-     |> assign(:undo_snapshot, socket.assigns.reorder_snapshot)
-     |> assign(:reorder_snapshot, nil)}
+    if socket.assigns.reorder_from_board do
+      {:noreply, push_navigate(socket, to: ~p"/admin/estantes")}
+    else
+      {:noreply,
+       socket
+       |> assign(:reorder_mode, false)
+       |> assign(:revealed_shelf_id, nil)
+       |> assign(:undo_snapshot, socket.assigns.reorder_snapshot)
+       |> assign(:reorder_snapshot, nil)}
+    end
   end
 
   @impl true
@@ -283,6 +324,22 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
   end
 
   defp find_shelf(socket, id), do: Enum.find(socket.assigns.shelves, &(&1.id == id))
+
+  defp shelf_from_id(socket, raw_id) do
+    case parse_id(raw_id) do
+      nil -> nil
+      id -> find_shelf(socket, id)
+    end
+  end
+
+  defp ask_delete(socket, shelf) do
+    count = Map.get(socket.assigns.counts, shelf.id, 0)
+
+    socket
+    |> assign(:selected_shelf, nil)
+    |> assign(:name_sheet, nil)
+    |> assign(:confirm_delete, %{shelf: shelf, count: count})
+  end
 
   defp create_shelf(socket, name) do
     case Shelves.create_shelf(%{name: name}) do
@@ -440,7 +497,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
           </div>
         </div>
 
-        <div :if={@reorder_mode} id="administrar-reorder-rows">
+        <div :if={@reorder_mode} id="administrar-reorder-rows" phx-hook="AdminReorder">
           <AdminComponents.reorder_row
             :for={shelf <- @shelves}
             id={"reorder-shelf-#{shelf.id}"}
@@ -451,7 +508,29 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
             up_label={"Subir #{shelf.name}"}
             down_label={"Bajar #{shelf.name}"}
           >
-            {shelf.name}
+            <span class="pk-admin-reorder-row__name">{shelf.name}</span>
+            <span class="pk-admin-reorder-row__actions">
+              <button
+                type="button"
+                class="pk-admin-reorder-row__options"
+                data-pk-pressable="true"
+                aria-label={"Editar #{shelf.name}"}
+                phx-click="open-edit-shelf"
+                phx-value-shelf-id={shelf.id}
+              >
+                <.icon name="hero-pencil" class="size-5" />
+              </button>
+              <button
+                type="button"
+                class="pk-admin-reorder-row__options pk-admin-reorder-row__options--danger"
+                data-pk-pressable="true"
+                aria-label={"Eliminar #{shelf.name}"}
+                phx-click="ask-delete"
+                phx-value-shelf-id={shelf.id}
+              >
+                <.icon name="hero-trash" class="size-5" />
+              </button>
+            </span>
           </AdminComponents.reorder_row>
         </div>
       </div>
@@ -518,6 +597,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@deleted_shelf}
         id="delete-shelf-snackbar"
+        kind="success"
         message="Estante eliminado"
         action={%{label: "Deshacer", event: "undo-delete"}}
         on_close={JS.push("dismiss-delete-snackbar")}
@@ -526,6 +606,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@undo_snapshot}
         id="administrar-reorder-snackbar"
+        kind="success"
         message="Orden guardado"
         action={%{label: "Deshacer", event: "undo-reorder"}}
         on_close={JS.push("dismiss-reorder-snackbar")}
@@ -534,6 +615,7 @@ defmodule PukllayClubWeb.Admin.EstanteLive.Administrar do
       <AdminComponents.snackbar
         :if={@info_snackbar}
         id="administrar-info-snackbar"
+        kind="success"
         message={@info_snackbar.message}
         on_close={JS.push("dismiss-info-snackbar")}
       />

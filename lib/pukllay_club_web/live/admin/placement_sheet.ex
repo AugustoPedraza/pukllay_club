@@ -1,12 +1,10 @@
 defmodule PukllayClubWeb.Admin.PlacementSheet do
   @moduledoc """
-  The pure state transitions behind D-00c's full-height "¿Dónde va?"
-  sheet, extracted (plan 01.8.2-21, D-32) so `EstanteLive.Index` (the
-  original implementation, plan 01.8.2-16) and `GameLive.Form`'s ESTANTE
-  block share ONE placement path — never a second, position-blind one
-  that could reintroduce "the box goes to the far right" (D-00c
-  reversed that; D-32 exists specifically to stop the editor bringing it
-  back).
+  The pure state transitions behind the "¿Dónde va?" sheet, extracted
+  (plan 01.8.2-21, D-32) so `EstanteLive.Index` and `GameLive.Form`'s
+  ESTANTE block share ONE placement path. Picking an estante places the
+  copy at the end of that shelf and closes. Picking a different estante
+  later moves it there.
 
   Every function here is pure state-shaping over the sheet's own map
   (`%{copy:, query:, results:, estante:, copies:}`) — the actual write
@@ -39,26 +37,22 @@ defmodule PukllayClubWeb.Admin.PlacementSheet do
   def field_clear(state), do: %{state | query: "", results: [], estante: nil, copies: []}
 
   @doc """
-  Picks an estante — an EMPTY one commits immediately as the copy's
-  first box (decision 35), returned as `{:commit, shelf_id, 0}`; a
-  non-empty one returns `{:choose_slot, state}` with the rail loaded so
-  the caller renders the "+" slots for staff to pick the exact spot.
+  Picks an estante and finishes. The copy goes at the end of that shelf.
+  An empty shelf is index 0. Picking a different estante later moves the
+  copy to the end of the new one. There is no second step to choose a gap.
   """
-  @spec pick_estante(map(), struct()) :: {:commit, integer(), 0} | {:choose_slot, map()}
-  def pick_estante(state, %{id: shelf_id} = shelf) do
-    rail_copies =
+  @spec pick_estante(map(), struct()) :: {:commit, integer(), non_neg_integer()}
+  def pick_estante(state, %{id: shelf_id}) do
+    index =
       shelf_id
       |> Shelves.copies_on_shelf()
       |> Enum.reject(&(&1.id == state.copy.id))
+      |> length()
 
-    if rail_copies == [] do
-      {:commit, shelf_id, 0}
-    else
-      {:choose_slot, %{state | estante: shelf, copies: rail_copies, query: shelf.name, results: []}}
-    end
+    {:commit, shelf_id, index}
   end
 
   @doc "Picks an already-placed copy from search results — resolves to ITS estante."
-  @spec pick_copy(map(), struct()) :: {:commit, integer(), 0} | {:choose_slot, map()}
+  @spec pick_copy(map(), struct()) :: {:commit, integer(), non_neg_integer()}
   def pick_copy(state, copy), do: pick_estante(state, copy.shelf)
 end

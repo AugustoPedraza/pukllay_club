@@ -83,13 +83,13 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "extraordinariamente"})
 
       assert grid_html(html) =~ "pk-card-caption"
     end
 
-    test "a resting grid card renders neither a weight-band label nor its descriptor (sketch 002)",
+    test "a resting grid card labels the cover with the weight band and keeps the long descriptor off it",
          %{conn: conn} do
       game_fixture(%{name: "Juego Banded", weight_band: "ingenio_estratega"})
 
@@ -97,13 +97,14 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Juego Banded"})
 
       card_html = html |> grid_html() |> strip_preview_templates()
 
       assert card_html =~ "Juego Banded"
-      refute card_html =~ "Ingenio estratega"
+      assert card_html =~ "pk-store-scrim"
+      assert card_html =~ "Ingenio estratega"
       refute card_html =~ "Reglas de 15-20 minutos"
     end
 
@@ -126,7 +127,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Juego Con Chips"})
 
       card_html = html |> grid_html() |> strip_preview_templates()
@@ -164,7 +165,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Juego Con Metadata"})
 
       card_html = grid_html(html)
@@ -216,20 +217,24 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
   end
 
   describe "live filtering, search, sort, and pagination (D-12, D-14, D-15, CATALOG-02/03/04)" do
-    test "typing into the search input re-renders the grid with the matching subset, no submit button",
+    test "typing in the header search lists matches and leaves the catalog where it is",
          %{conn: conn} do
       game_fixture(%{name: "Terra Mystica"})
       game_fixture(%{name: "Otro Juego"})
 
       {:ok, view, _html} = live(conn, ~p"/")
+      view |> element(".pk-search-morph-toggle") |> render_click()
 
       html =
         view
         |> form("#catalog-search-form")
         |> render_change(%{q: "Terra"})
 
-      assert html =~ "Terra Mystica"
-      refute html =~ "Otro Juego"
+      assert has_element?(view, "#pk-search-suggestions", "Terra Mystica")
+      refute has_element?(view, "#pk-search-suggestions", "Otro Juego")
+      assert has_element?(view, "#carousel-rows")
+      assert html =~ "Otro Juego"
+      refute html =~ "Resultados"
     end
 
     test "toggling a mechanic pill re-renders the grid; toggling it again restores the previous set",
@@ -296,7 +301,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Catán"})
 
       assert html =~ "Catán Dice"
@@ -305,7 +310,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html2 =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: ""})
 
       assert html2 =~ "Catán Dice"
@@ -356,7 +361,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html2 =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "G1"})
 
       assert card_count(html2) == 1
@@ -370,7 +375,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "no existe ningún juego con este nombre"})
 
       assert html =~ "No se encontraron juegos"
@@ -399,7 +404,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "no existe ningún juego con este nombre"})
 
       pk_state_html =
@@ -547,7 +552,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html2 =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Filtered"})
 
       refute html2 =~ ~s(id="carousel-rows")
@@ -762,7 +767,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html2 =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "G1"})
 
       assert grid_scroll_html(html2) =~ ~s(data-exhausted="true")
@@ -821,7 +826,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Filtered"})
 
       assert html =~ "Resultados"
@@ -914,7 +919,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Multi"})
 
       chip_html = active_filter_chips_html(html)
@@ -932,7 +937,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Query"})
 
       chips =
@@ -989,7 +994,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       render_click(view, "toggle-facet", %{"facet" => "mechanics", "choice" => "Comercia"})
 
       view
-      |> form("#catalog-search-form")
+      |> form("#filter-modal-search")
       |> render_change(%{q: "Facet And"})
 
       # A direct render_click/3 (matching the "toggle-facet" style two
@@ -1034,7 +1039,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       render_click(view, "toggle-facet", %{"facet" => "mechanics", "choice" => "Comercia"})
 
       view
-      |> form("#catalog-search-form")
+      |> form("#filter-modal-search")
       |> render_change(%{q: "Cleared"})
 
       html =
@@ -1073,7 +1078,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Pill Base"})
 
       chip_classes =
@@ -1255,6 +1260,31 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
   end
 
   describe "persistent, discoverable carousel scroll controls (G-01-3)" do
+    test "a mouse can grab a shelf and drag it, and a finger keeps the native swipe" do
+      hook =
+        "lib/pukllay_club_web/components/carousel_row.ex"
+        |> File.read!()
+        |> String.split(~s(name=".CarouselScroll">), parts: 2)
+        |> Enum.at(1)
+        |> String.split("</script>", parts: 2)
+        |> hd()
+        |> String.replace(~r{//[^\n]*}, "")
+        |> String.replace(~r/\s+/, " ")
+
+      assert hook =~ ~s[if (e.pointerType === "touch" || e.button !== 0) return],
+             "a finger keeps the rail's native swipe; only a mouse or pen grabs it"
+
+      assert hook =~ "this.rail.scrollLeft = this.drag.scroll - dx"
+      assert hook =~ "is-grabbing"
+      assert hook =~ ~s[if (this.drag) e.preventDefault()]
+
+      # Capture on pointerdown retargets the click onto the rail, so a tap
+      # on a card never reaches its link. Capture starts only after the
+      # pointer has actually travelled.
+      before_move = hook |> String.split("this.drag.moved = true", parts: 2) |> hd()
+      refute before_move =~ "setPointerCapture"
+    end
+
     test "the landing render includes the rail marker and both scroll controls with Spanish aria-labels, and no inline script tag",
          %{conn: conn} do
       game_fixture(%{name: "Rail Game", tags: ["#CreaConexiones"]})
@@ -1515,7 +1545,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Filtered"})
 
       refute html =~ "pk-chip-nav"
@@ -1570,7 +1600,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Filtered"})
 
       refute html =~ "pk-cat-trigger"
@@ -1625,7 +1655,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html2 =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Some"})
 
       assert html2 =~ ~s(data-search-expanded="true")
@@ -2033,7 +2063,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Catan"})
 
       grid = grid_html(html)
@@ -2260,7 +2290,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Untouched"})
 
       before_count = card_count(html)
@@ -2434,17 +2464,14 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
   # (removing the wiring it covers made that assertion fail) — see the
   # 01.2-16-SUMMARY.md for the exact mutations and failing test names.
   describe "G-01.2-9 search/filter transition wiring" do
-    test "G-01.2-9: the search form, the one active filter chip, and the clear-filters control are page_loading-annotated",
+    test "G-01.2-9: the one active filter chip and the clear-filters control are page_loading-annotated",
          %{conn: conn} do
       game_fixture(%{name: "Catan"})
 
       # Exactly ONE active filter (the query, via ?q=) keeps the rendered
-      # chip count at exactly 1 — no mechanics/weight_bands/etc. selected,
-      # each of which would render its own additional chip and inflate the
-      # count below past 3. That makes the total annotated-element count
-      # predictable: the search form + one chip + the clear-filters
-      # control = 3, matching this plan's own declared annotation-site
-      # count (index.ex Task 2).
+      # chip count at exactly 1. The header search no longer filters the
+      # page, so it is not annotated: the chip + the clear-filters control
+      # are the two remaining sites.
       {:ok, _view, html} = live(conn, ~p"/?q=Catan")
 
       form_html =
@@ -2453,16 +2480,11 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
         |> LazyHTML.query("#catalog-search-form")
         |> LazyHTML.to_html()
 
-      assert form_html =~ "page_loading"
+      refute form_html =~ "page_loading"
 
-      # Each `Phoenix.LiveView.JS.push(event, page_loading: true)` renders
-      # exactly one `"page_loading"` JSON key in its element's attribute
-      # value, so a plain whole-page substring count is a reliable proxy
-      # for "how many elements are annotated" — the same idiom card_count/1
-      # above uses for `data-game-card`.
       annotated_count = html |> String.split("page_loading") |> length() |> Kernel.-(1)
 
-      assert annotated_count == 3
+      assert annotated_count == 2
     end
 
     test "the results wrapper carries a non-empty id and the .ResultsLoading phx-hook attribute",
@@ -2509,7 +2531,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       html =
         view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Catan"})
 
       assert grid_scroll_html(html) =~ "pk-surface-fade"

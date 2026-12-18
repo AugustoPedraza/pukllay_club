@@ -106,10 +106,13 @@ defmodule PukllayClubWeb.Admin.StaffLive.Index do
          |> stream_delete(:staff, target)
          |> assign(:confirm_remove, nil)
          |> assign(:other_count, socket.assigns.other_count - 1)
-         |> put_flash(:info, "Quitaste a #{target.email} del staff.")}
+         |> put_flash(:success, "Quitaste a #{target.email} del staff.")}
 
       {:error, _reason} ->
-        {:noreply, assign(socket, :confirm_remove, nil)}
+        {:noreply,
+         socket
+         |> assign(:confirm_remove, nil)
+         |> put_flash(:error, "No se pudo quitar a esa persona del staff.")}
     end
   end
 
@@ -122,7 +125,7 @@ defmodule PukllayClubWeb.Admin.StaffLive.Index do
          |> assign(:email_input, "")
          |> assign(:email_error, nil)
          |> assign(:other_count, socket.assigns.other_count + 1)
-         |> put_flash(:info, "Invitación enviada.")}
+         |> put_flash(:success, "Invitación enviada.")}
 
       {:error, _reason} ->
         Accounts.delete_invited_user(user)

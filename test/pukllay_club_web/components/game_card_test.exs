@@ -75,6 +75,79 @@ defmodule PukllayClubWeb.GameCardTest do
     end
   end
 
+  describe "game_card/1 — labeled similar-games card" do
+    test "shows the weight band and the rating under the title" do
+      game = %Game{
+        id: 4,
+        name: "Azul",
+        publishers: [],
+        weight_band: "ingenio_estratega",
+        bgg_rating: 7.8
+      }
+
+      html = render_component(&GameCard.game_card/1, id: "game-card-4", game: game, labeled: true)
+      [resting | _] = String.split(html, "<template", parts: 2)
+
+      assert resting =~ "pk-similar-card"
+      assert resting =~ "Ingenio estratega"
+      assert resting =~ "7.8"
+      assert resting =~ "hero-star-solid"
+    end
+
+    test "a store card puts the name, the weight band, and the rating on the cover" do
+      game = %Game{
+        id: 5,
+        name: "Azul",
+        publishers: [],
+        weight_band: "ingenio_estratega",
+        bgg_rating: 7.8
+      }
+
+      html = render_component(&GameCard.game_card/1, id: "game-card-5", game: game, store: true)
+      [resting | _] = String.split(html, "<template", parts: 2)
+
+      assert resting =~ "pk-store-card"
+      assert resting =~ "pk-store-scrim"
+      assert resting =~ "Ingenio estratega"
+      assert resting =~ "7.8"
+      assert resting =~ "hero-star-solid"
+      refute resting =~ "pk-similar-card"
+    end
+
+    test "the resting card stays a title under the cover" do
+      game = %Game{
+        id: 4,
+        name: "Azul",
+        publishers: [],
+        weight_band: "ingenio_estratega",
+        bgg_rating: 7.8
+      }
+
+      html = render_component(&GameCard.game_card/1, id: "game-card-4", game: game)
+      [resting | _] = String.split(html, "<template", parts: 2)
+
+      refute resting =~ "pk-similar-card"
+      refute resting =~ "Ingenio estratega"
+      refute resting =~ "hero-star-solid"
+    end
+  end
+
+  describe "game_card/1 — outlet sale link" do
+    test "the card and Ver detalles both keep the sale on the detail link" do
+      game = %{@with_thumbnail | sale_price: 15_000}
+
+      html = render_component(&GameCard.game_card/1, id: "sale-card", game: game, store: true)
+
+      hrefs =
+        ~r/href="([^"]*\/juegos\/[^"]*)"/
+        |> Regex.scan(html)
+        |> Enum.map(&List.last/1)
+
+      assert hrefs != []
+      assert Enum.all?(hrefs, &(&1 =~ "venta=1"))
+    end
+  end
+
   describe "game_card/1 — escaping (T-01.8-06)" do
     test "a game name containing & renders escaped in the alt attribute and the component renders without raising" do
       game = %Game{id: 3, name: "Ticket to Ride & Friends", publishers: []}

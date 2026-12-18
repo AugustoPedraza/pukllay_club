@@ -207,7 +207,8 @@ defmodule PukllayClubWeb.AdminComponentsTest do
 
   describe "prohibitions — no daisyUI filled/ghost classes, no opacity on disabled" do
     test "components.css never declares a bare opacity property" do
-      refute components_css() =~ ~r/(?<![-\w])opacity\s*:/
+      css = String.replace(components_css(), ~r/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/s, "")
+      refute css =~ ~r/(?<![-\w])opacity\s*:/
     end
 
     test "components.css never references a daisyUI filled/ghost/modal-action class" do
@@ -275,6 +276,16 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       assert html =~ "<select"
       assert html =~ "Bajo"
       assert html =~ "Alto"
+      assert html =~ "pk-admin-field__select"
+      assert html =~ "pk-admin-field__chevron"
+      assert html =~ "hero-chevron-down"
+    end
+
+    test "a select uses the same field box as a text input" do
+      css = components_css()
+
+      assert css =~ "select.pk-admin-field__control"
+      assert css =~ "appearance: none"
     end
 
     test "textarea type renders a textarea control" do
@@ -783,6 +794,42 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       assert css =~ ~r/\.pk-admin-sheet\s*\{[^}]*border-radius:\s*18px/s
       assert css =~ ~r/\.pk-admin-sheet__grabber\s*\{[^}]*width:\s*36px/s
     end
+
+    # Sketch 065 K3: with the soft keyboard open the sheet sits on the
+    # keyboard, its height shrinks to the space above it, and it is not
+    # pushed off the top of the screen. `bottom: 0` pins the sheet to the
+    # layout viewport, which iOS does not shrink when the keyboard opens.
+    test "the sheet rests on the soft keyboard and shrinks to stay on screen" do
+      css = components_css()
+
+      assert css =~
+               ~r/\.pk-admin-sheet\s*\{[^}]*bottom:\s*var\(--pk-keyboard-inset,\s*0px\)/s,
+             "The sheet's bottom must follow --pk-keyboard-inset. A literal 0 " <>
+               "leaves the fields under the keyboard."
+
+      assert css =~
+               ~r/\.pk-admin-sheet\s*\{[^}]*max-height:\s*min\(85vh,\s*calc\(100%\s*-\s*var\(--pk-keyboard-inset,\s*0px\)\)\)/s,
+             "The 85vh cap must also shrink by the keyboard inset, or a tall " <>
+               "sheet runs off the top of the screen once it is lifted."
+    end
+
+    test "at desktop width the same sheet is a centered modal" do
+      css = components_css()
+
+      assert css =~
+               ~r/@media \(min-width: 48rem\) \{[^}]*align-items:\s*center;[^}]*justify-content:\s*center;/s
+
+      assert css =~ ~r/\.pk-admin-sheet__grabber\s*\{[^}]*display:\s*none/s
+
+      assert css =~
+               ~r/@media \(min-width: 48rem\) \{[\s\S]*\.pk-admin-sheet\s*\{[^}]*border-radius:\s*16px/s
+
+      assert css =~
+               ~r/\.pk-admin-overlay-root\.pk-admin-overlay--open \.pk-admin-sheet__header\s*\{[^}]*padding-top:\s*16px/s
+
+      assert css =~
+               ~r/\.pk-admin-overlay-root\.pk-admin-overlay--open \.pk-admin-sheet__rows\s*\{[^}]*padding-bottom:\s*16px/s
+    end
   end
 
   describe "assets/js/hooks/admin_sheet.js" do
@@ -803,6 +850,37 @@ defmodule PukllayClubWeb.AdminComponentsTest do
       refute js =~ ~r/import.*core_components/i
       refute js =~ ~r/CoreComponents\.(show|hide)\(/
       refute js =~ ~r/(?<![.\w])(show|hide)\(\s*(js|%JS\{\})/
+    end
+
+    test "lifts an open sheet with the visual viewport and clears the lift when it closes" do
+      js =
+        admin_sheet_js()
+        |> String.split("\n")
+        |> Enum.reject(&(String.trim(&1) =~ ~r{^(//|/\*|\*)}))
+        |> Enum.join("\n")
+
+      assert js =~ "window.visualViewport",
+             "admin_sheet.js must read visualViewport. The layout viewport does not shrink on iOS when the keyboard opens."
+
+      assert js =~ ~r/window\.innerHeight\s*-\s*vv\.offsetTop\s*-\s*vv\.height/,
+             "The inset is the strip of layout viewport the visual viewport no longer covers."
+
+      assert js =~ ~r/covered\s*>=\s*150/,
+             "A threshold below a real keyboard keeps the address-bar show/hide from lifting the sheet."
+
+      assert js =~ ~s(setProperty("--pk-keyboard-inset"),
+             "The measured inset must be published as --pk-keyboard-inset for the sheet rule to read."
+
+      assert js =~ ~s(removeProperty("--pk-keyboard-inset"),
+             "Closing the sheet must clear the inset, or the next open starts already lifted."
+
+      assert js =~ ~r/if \(this\.isDialog \|\| !this\.panel\) return/,
+             "A centred dialog is not a bottom sheet and must not be lifted."
+
+      assert js =~ ~r/visualViewport.addEventListener\("resize"/
+      assert js =~ ~r/visualViewport.addEventListener\("scroll"/
+      assert js =~ ~r/visualViewport.removeEventListener\("resize"/
+      assert js =~ ~r/visualViewport.removeEventListener\("scroll"/
     end
 
     test "never checks visibility via a .hidden class or offsetParent — only resolved display" do
@@ -829,19 +907,22 @@ defmodule PukllayClubWeb.AdminComponentsTest do
   # ============================================================
 
   describe "snackbar/1 (D-19b, D-19c)" do
-    test "with an action: renders the action, a 44px close control, and a 10000ms timeout" do
+    test "with an action: renders the action, a 44px close control, and a 3000ms timeout" do
       assigns = %{}
 
       html =
         rendered_to_string(~H"""
         <AdminComponents.snackbar
           id="snack-1"
+          kind="success"
           message="Juego ubicado"
           action={%{label: "Deshacer", event: "undo-place"}}
         />
         """)
 
-      assert html =~ ~s(data-timeout="10000")
+      assert html =~ ~s(data-timeout="3000")
+      assert html =~ "pk-admin-snackbar--success"
+      assert html =~ "Listo"
       assert html =~ "Deshacer"
       assert html =~ "pk-admin-action--a3"
       assert html =~ ~s(aria-label="Cerrar")
@@ -855,7 +936,9 @@ defmodule PukllayClubWeb.AdminComponentsTest do
         <AdminComponents.snackbar id="snack-2" message="Sesión cerrada." />
         """)
 
-      assert html =~ ~s(data-timeout="4000")
+      assert html =~ ~s(data-timeout="3000")
+      assert html =~ "pk-admin-snackbar--info"
+      assert html =~ "Info"
       refute html =~ "pk-admin-action--a3"
       refute html =~ ~s(aria-label="Cerrar")
     end
@@ -875,16 +958,17 @@ defmodule PukllayClubWeb.AdminComponentsTest do
   end
 
   describe "assets/css/admin/components.css — snackbar geometry and paint" do
-    test "both D-19b durations appear literally in admin_components.ex" do
+    test "every notice leaves after 3 seconds" do
       source = File.read!(Path.expand("../../../lib/pukllay_club_web/components/admin_components.ex", __DIR__))
-      assert source =~ "10000"
-      assert source =~ "4000"
+      assert source =~ "3000"
+      refute source =~ "10000"
     end
 
-    test "the snackbar sits on the inverse surface (base-content fill, base-100 text)" do
+    test "the snackbar is a light card with a colored leading edge" do
       css = components_css()
-      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*background:\s*var\(--color-base-content\)/s
-      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*color:\s*var\(--color-base-100\)/s
+      assert css =~ ~r/\.pk-admin-snackbar\s*\{[^}]*background:\s*var\(--color-base-100\)/s
+      assert css =~ ~r/\.pk-admin-snackbar--error\s*\{[^}]*border-left-color:\s*var\(--color-error\)/s
+      assert css =~ ~r/\.pk-admin-snackbar--success\s*\{[^}]*border-left-color:\s*var\(--color-success\)/s
     end
   end
 

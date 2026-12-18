@@ -47,12 +47,14 @@ import AdminList from "./hooks/admin_list"
 // driven top-bar title fade-in — same non-colocated, mount-once convention
 // as AdminSheet/AdminRail/AdminList above.
 import EditorShell from "./hooks/editor_shell"
+import AdminReorder from "./hooks/admin_reorder"
+import AdminEnter from "./hooks/admin_enter"
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   longPollFallbackMs: 2500,
   params: {_csrf_token: csrfToken},
-  hooks: {...colocatedHooks, AdminSheet, AdminRail, AdminList, EditorShell},
+  hooks: {...colocatedHooks, AdminSheet, AdminRail, AdminList, EditorShell, AdminReorder, AdminEnter},
 })
 
 // Show progress bar on live navigation and form submits, and on any
@@ -68,14 +70,64 @@ const liveSocket = new LiveSocket("/live", Socket, {
 // successful read) untouched, rather than passing an empty string to
 // topbar's config call.
 topbar.config({shadowColor: "rgba(0, 0, 0, .3)"})
-window.addEventListener("phx:page-loading-start", _info => {
+const adminMotionOk = () =>
+  window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+
+let adminNavSkelTimer = null
+
+const adminAppEl = () => document.querySelector(".pk-admin-app")
+
+const clearAdminNav = () => {
+  clearTimeout(adminNavSkelTimer)
+  adminNavSkelTimer = null
+  const app = adminAppEl()
+  if (!app) return
+  app.classList.remove("is-nav-loading")
+  app.removeAttribute("aria-busy")
+}
+
+window.addEventListener("phx:page-loading-start", (event) => {
   const primary = getComputedStyle(document.documentElement)
     .getPropertyValue("--color-primary")
     .trim()
   if (primary) topbar.config({barColors: {0: primary}})
   topbar.show(300)
+
+  if (!adminMotionOk() || event.detail?.kind === "error") return
+  const app = adminAppEl()
+  if (!app) return
+  clearTimeout(adminNavSkelTimer)
+  adminNavSkelTimer = setTimeout(() => {
+    app.classList.add("is-nav-loading")
+    app.setAttribute("aria-busy", "true")
+  }, 140)
 })
-window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
+let adminEnterTimer = null
+let dropAdminEnter = null
+
+window.addEventListener("phx:page-loading-stop", () => {
+  topbar.hide()
+  const app = adminAppEl()
+  clearAdminNav()
+  clearTimeout(adminEnterTimer)
+  if (app && dropAdminEnter) app.removeEventListener("animationend", dropAdminEnter)
+  dropAdminEnter = null
+  if (!app || !adminMotionOk()) return
+
+  dropAdminEnter = (event) => {
+    if (event && event.target !== app) return
+    clearTimeout(adminEnterTimer)
+    app.removeEventListener("animationend", dropAdminEnter)
+    dropAdminEnter = null
+    app.classList.remove("is-entering")
+  }
+
+  app.classList.remove("is-entering")
+  void app.offsetWidth
+  app.addEventListener("animationend", dropAdminEnter)
+  app.classList.add("is-entering")
+  adminEnterTimer = setTimeout(dropAdminEnter, 400)
+})
 
 // Cover-image fallback (01-06, 01-REVIEW.md CR-01): a network/404 failure on
 // a `.js-cover-fallback` <img> hides the broken image and reveals its hidden
