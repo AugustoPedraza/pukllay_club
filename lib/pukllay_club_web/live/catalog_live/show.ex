@@ -1278,8 +1278,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                   <% else %>
                     <%= if @reservation_number do %>
                       Dejanos tu nombre y te abrimos WhatsApp con el mensaje listo para pedir
-                      <span class="font-semibold">{@game.name}</span>
-                      el próximo sábado en el club.
+                      <span class="font-semibold">{@game.name}</span> el próximo sábado en el club.
                     <% else %>
                       Las reservas están cerradas por ahora. Escribinos y lo coordinamos.
                     <% end %>
