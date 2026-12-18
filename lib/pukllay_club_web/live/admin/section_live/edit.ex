@@ -212,8 +212,13 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
         {:noreply, socket}
 
       %{game_id: game_id} ->
-        {:ok, _section} = Sections.add_game(socket.assigns.section, game_id)
-        {:noreply, socket |> assign(:removed, nil) |> reload_members()}
+        case Sections.add_game(socket.assigns.section, game_id) do
+          {:ok, _section} ->
+            {:noreply, socket |> assign(:removed, nil) |> reload_members()}
+
+          {:error, reason} ->
+            {:noreply, socket |> assign(:removed, nil) |> assign(:add_error, reason)}
+        end
     end
   end
 
@@ -299,6 +304,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
 
   defp add_error_message(:already_member), do: "Ese juego ya está en la sección."
   defp add_error_message(:price_required), do: "Este juego necesita un precio."
+
+  defp add_error_message(:single_copy),
+    do: "Este juego tiene una sola copia, así que no puede estar en Outlet y en otra sección a la vez."
+
   defp add_error_message(_other), do: nil
 
   defp find_price_game(socket, id) do

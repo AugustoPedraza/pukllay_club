@@ -19,6 +19,7 @@ defmodule PukllayClub.Catalog.Sections do
   alias PukllayClub.Catalog.Game
   alias PukllayClub.Catalog.Section
   alias PukllayClub.Catalog.SectionGame
+  alias PukllayClub.Catalog.Shelves
   alias PukllayClub.Repo
 
   # D-26: the featured section is capped at ~20 hand-picked games; every
@@ -199,17 +200,22 @@ defmodule PukllayClub.Catalog.Sections do
   """
   def add_game(%Section{kind: :manual, outlet: true} = section, game_id, price) when is_integer(price) and price > 0 do
     Repo.transaction(fn ->
-      if already_member?(section.id, game_id) do
-        Repo.rollback(:already_member)
-      else
-        Repo.insert!(%SectionGame{
-          section_id: section.id,
-          game_id: game_id,
-          position: next_member_position(section.id),
-          price: price
-        })
+      cond do
+        already_member?(section.id, game_id) ->
+          Repo.rollback(:already_member)
 
-        section
+        single_copy_conflict?(section, game_id) ->
+          Repo.rollback(:single_copy)
+
+        true ->
+          Repo.insert!(%SectionGame{
+            section_id: section.id,
+            game_id: game_id,
+            position: next_member_position(section.id),
+            price: price
+          })
+
+          section
       end
     end)
   end
@@ -237,6 +243,9 @@ defmodule PukllayClub.Catalog.Sections do
 
         section.featured and member_count(section.id) >= @featured_cap ->
           Repo.rollback(:featured_full)
+
+        single_copy_conflict?(section, game_id) ->
+          Repo.rollback(:single_copy)
 
         true ->
           Repo.insert!(%SectionGame{section_id: section.id, game_id: game_id, position: next_member_position(section.id)})
@@ -426,6 +435,12 @@ defmodule PukllayClub.Catalog.Sections do
   # check, so a forged slot on an existing member reports the slot problem
   # rather than masking it.
   defp validate_insert(locked, ids, game_id, slot) do
+    with :ok <- validate_placement(locked, ids, game_id, slot) do
+      if single_copy_conflict?(locked, game_id), do: {:error, :single_copy}, else: :ok
+    end
+  end
+
+  defp validate_placement(locked, ids, game_id, slot) do
     cond do
       not (is_integer(slot) and slot >= 0 and slot <= length(ids)) -> {:error, :index_out_of_range}
       game_id in ids -> {:error, :already_member}
@@ -453,6 +468,24 @@ defmodule PukllayClub.Catalog.Sections do
       new_position = Map.fetch!(positions, row.game_id)
       if new_position != row.position, do: {:ok, _row} = update_member_position(row, new_position)
     end)
+  end
+
+  # One copy can sit in Outlet or in another section, not both. A second
+  # copy is what lets the same game be for sale and still on a shelf row.
+  defp single_copy_conflict?(section, game_id) do
+    Shelves.count_for_game(game_id) <= 1 and outlet_cross?(section, game_id)
+  end
+
+  defp outlet_cross?(%{outlet: true}, game_id), do: member_outside_outlet?(game_id, false)
+  defp outlet_cross?(%{outlet: false}, game_id), do: member_outside_outlet?(game_id, true)
+
+  defp member_outside_outlet?(game_id, outlet?) do
+    Repo.exists?(
+      from sg in SectionGame,
+        join: s in Section,
+        on: s.id == sg.section_id,
+        where: sg.game_id == ^game_id and s.outlet == ^outlet?
+    )
   end
 
   defp live_game?(game_id) when is_integer(game_id) and game_id >= 1 and game_id <= @max_bigint do
