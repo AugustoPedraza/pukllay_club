@@ -1148,12 +1148,6 @@
   width: 240px;
 }
 
-/* Home shelves and the results grid. The label sits on the cover, so this
-   one face fills the frame. Every other poster stays letterboxed. */
-.pk-store-card .pk-poster-img {
-  object-fit: cover;
-}
-
 .pk-store-card .pk-card-poster {
   position: relative;
 }
@@ -1169,11 +1163,11 @@
     transform: translateY(-3px);
   }
 
-  .pk-store-card .pk-poster-img {
+  .pk-store-card .pk-poster-fill {
     transition: transform var(--duration-slow) var(--ease-standard);
   }
 
-  .pk-store-card:hover .pk-poster-img {
+  .pk-store-card:hover .pk-poster-fill {
     transform: scale(1.04);
   }
 }
@@ -1658,6 +1652,12 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* Store cards only. The label sits on the cover, so this face fills the
+   frame. Every other poster keeps the letterbox above. */
+.pk-poster-fill {
+  object-fit: cover;
 }
 
 .pk-card-caption {
@@ -6509,7 +6509,7 @@ body.pk-cta-parked {
     border-radius: 0;
   }
 
-  #detail-page .pk-poster-frame .pk-poster-img {
+  #detail-page .pk-detail-cover {
     width: 100%;
     height: auto;
     display: block;

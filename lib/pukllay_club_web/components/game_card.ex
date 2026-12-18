@@ -97,7 +97,7 @@ defmodule PukllayClubWeb.GameCard do
           src={@game.thumbnail_url}
           alt={@cover_alt}
           loading="lazy"
-          class="pk-poster-img js-cover-fallback"
+          class={["pk-poster-img js-cover-fallback", @store && "pk-poster-fill"]}
         />
         <div
           :if={@game.thumbnail_url}

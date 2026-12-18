@@ -154,9 +154,7 @@ defmodule PukllayClubWeb.Admin.BandAuditLive do
   defp format_weight(weight), do: :erlang.float_to_binary(weight, decimals: 2)
 
   defp visible_mismatches(%{mismatches: mismatches, query: query, band_filter: filter}) do
-    mismatches
-    |> Enum.filter(&matches_query?(&1, query))
-    |> Enum.filter(&matches_filter?(&1, filter))
+    Enum.filter(mismatches, &(matches_query?(&1, query) and matches_filter?(&1, filter)))
   end
 
   defp matches_query?(_game, ""), do: true

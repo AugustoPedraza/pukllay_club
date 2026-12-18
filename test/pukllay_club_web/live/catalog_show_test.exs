@@ -3799,7 +3799,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         doc |> LazyHTML.query(".pk-search-morph-toggle") |> LazyHTML.attribute("aria-expanded") == ["false"]
     end
 
-    test "renders closed on arrival, with the native GET search form inside the morph", %{conn: conn} do
+    test "renders closed on arrival, and the header search stays on this page", %{conn: conn} do
       game = game_fixture()
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
 
@@ -3811,8 +3811,9 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.from_document()
         |> LazyHTML.query(".pk-search-morph #pk-nav-search-region form[role='search']")
 
-      assert LazyHTML.attribute(form, "action") == ["/"]
-      assert LazyHTML.attribute(form, "method") == ["get"]
+      assert LazyHTML.attribute(form, "phx-submit") == ["suggest"]
+      assert LazyHTML.attribute(form, "action") == []
+      assert LazyHTML.attribute(form, "method") == []
 
       assert html
              |> LazyHTML.from_document()

@@ -140,7 +140,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
   describe "picking a suggestion — the answered state (D-08, D-03, D-04)" do
     setup :register_and_log_in_staff
 
-    test "the field keeps the name, the estante shows as context, and the rail renders in position order",
+    test "a placed pick opens that shelf, drops the search, and renders the rail in position order",
          %{conn: conn} do
       shelf = shelf_fixture(%{name: "Estante Norte"})
 
@@ -156,7 +156,7 @@ defmodule PukllayClubWeb.Admin.EstanteLiveTest do
       render_change(lv, "search", %{"q" => "tercero"})
       html = lv |> element("#suggestion-#{c2.id}") |> render_click()
 
-      assert html =~ ~s(value="Tercero")
+      refute html =~ ~s(id="estantes-search-input")
       assert html =~ "Estante Norte"
 
       i0 = html |> :binary.match("estante-copy-#{c0.id}") |> elem(0)
