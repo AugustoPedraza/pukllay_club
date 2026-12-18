@@ -2,6 +2,7 @@ defmodule PukllayClub.Catalog.SectionsTest do
   use PukllayClub.DataCase, async: true
 
   import PukllayClub.CatalogFixtures
+  import PukllayClub.CopiesFixtures
   import PukllayClub.SectionsFixtures
 
   alias PukllayClub.Catalog
@@ -659,10 +660,46 @@ defmodule PukllayClub.Catalog.SectionsTest do
       refute Enum.any?(outlet_row.games, &(&1.id == unpriced.id))
 
       other = section_fixture(%{kind: :manual, sort: :manual, name: "Fila sin precio"})
+      copy_fixture(%{game_id: game.id})
+      copy_fixture(%{game_id: game.id})
       {:ok, _} = Sections.add_game(other, game.id)
       other_row = Enum.find(Catalog.list_home_sections(), &(&1.section_id == other.id))
       listed = Enum.find(other_row.games, &(&1.id == game.id))
       assert listed.sale_price == nil
+    end
+
+    test "one copy already in another section cannot also go to Outlet" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      other = section_fixture(%{kind: :manual, sort: :manual})
+      game = game_fixture()
+      copy_fixture(%{game_id: game.id})
+
+      assert {:ok, _section} = Sections.add_game(other, game.id)
+      assert {:error, :single_copy} = Sections.add_game(outlet, game.id, 15_000)
+      assert Sections.outlet_price(game.id) == nil
+    end
+
+    test "one copy already in Outlet cannot also go to another section" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      other = section_fixture(%{kind: :manual, sort: :manual})
+      game = game_fixture()
+      copy_fixture(%{game_id: game.id})
+
+      assert {:ok, _section} = Sections.add_game(outlet, game.id, 15_000)
+      assert {:error, :single_copy} = Sections.add_game(other, game.id)
+      refute Enum.any?(Sections.section_members(other), &(&1.game_id == game.id))
+    end
+
+    test "two copies can sit in Outlet and in another section" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      other = section_fixture(%{kind: :manual, sort: :manual})
+      game = game_fixture(%{status: :published})
+      copy_fixture(%{game_id: game.id})
+      copy_fixture(%{game_id: game.id})
+
+      assert {:ok, _section} = Sections.add_game(outlet, game.id, 15_000)
+      assert {:ok, _section} = Sections.add_game(other, game.id)
+      assert Sections.outlet_price(game.id) == 15_000
     end
   end
 end

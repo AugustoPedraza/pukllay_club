@@ -330,8 +330,16 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
         {:noreply, socket}
 
       %{game_id: game_id} ->
-        {:ok, _section} = Sections.add_game(socket.assigns.featured, game_id)
-        {:noreply, socket |> assign(:removed, nil) |> assign(:landed_game_id, nil) |> load_sections()}
+        case Sections.add_game(socket.assigns.featured, game_id) do
+          {:ok, _section} ->
+            {:noreply, socket |> assign(:removed, nil) |> assign(:landed_game_id, nil) |> load_sections()}
+
+          {:error, :single_copy} ->
+            {:noreply, socket |> assign(:removed, nil) |> put_flash(:error, single_copy_message())}
+
+          {:error, _reason} ->
+            {:noreply, socket |> assign(:removed, nil) |> put_flash(:error, "No se pudo agregar el juego.")}
+        end
     end
   end
 
@@ -406,6 +414,10 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
   defp featured_full?(%{featured: true}, count), do: count >= Sections.featured_cap()
   defp featured_full?(_section, _count), do: false
 
+  defp single_copy_message do
+    "Este juego tiene una sola copia, así que no puede estar en Outlet y en otra sección a la vez."
+  end
+
   defp live_member_ids(socket) do
     socket.assigns.featured |> Sections.section_members() |> Enum.map(& &1.game_id)
   end
@@ -428,6 +440,12 @@ defmodule PukllayClubWeb.Admin.SectionLive.Index do
         |> clear_snackbars()
         |> assign(:landed_game_id, game_id)
         |> assign(:placed, %{kind: :added, game_id: game_id})
+
+      {:error, :single_copy} ->
+        socket
+        |> assign(:add_sheet, nil)
+        |> clear_snackbars()
+        |> put_flash(:error, single_copy_message())
 
       {:error, _reason} ->
         socket
