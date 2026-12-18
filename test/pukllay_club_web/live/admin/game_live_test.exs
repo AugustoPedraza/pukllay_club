@@ -453,21 +453,20 @@ defmodule PukllayClubWeb.Admin.GameLiveTest do
       assert html =~ description
 
       desc_css =
-        Path.expand("../../../../assets/css/admin/editor.css", __DIR__)
+        "../../../../assets/css/admin/editor.css"
+        |> Path.expand(__DIR__)
         |> File.read!()
         |> then(&Regex.replace(~r/\/\*.*?\*\//s, &1, ""))
 
-      text_rule = Regex.run(~r/\.pk-editor-desc__text\s*\{([^}]*)\}/s, desc_css) |> Enum.at(1)
+      text_rule = ~r/\.pk-editor-desc__text\s*\{([^}]*)\}/s |> Regex.run(desc_css) |> Enum.at(1)
       refute text_rule =~ "line-clamp"
 
       assert lv |> element("#editor-description-sheet.pk-editor-desc-sheet") |> has_element?()
       refute lv |> element("#editor-name-sheet.pk-editor-desc-sheet") |> has_element?()
 
       textarea_rule =
-        Regex.run(
-          ~r/\.pk-editor-desc-sheet \.pk-admin-field__control--textarea\s*\{([^}]*)\}/s,
-          desc_css
-        )
+        ~r/\.pk-editor-desc-sheet \.pk-admin-field__control--textarea\s*\{([^}]*)\}/s
+        |> Regex.run(desc_css)
         |> Enum.at(1)
 
       assert textarea_rule =~ "height: 220px"

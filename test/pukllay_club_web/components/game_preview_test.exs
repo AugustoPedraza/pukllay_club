@@ -199,7 +199,8 @@ defmodule PukllayClubWeb.GamePreviewTest do
 
     test "a phone-width layout skips the hover preview and the tap sheet" do
       source =
-        Path.expand("../../../lib/pukllay_club_web/components/game_preview.ex", __DIR__)
+        "../../../lib/pukllay_club_web/components/game_preview.ex"
+        |> Path.expand(__DIR__)
         |> File.read!()
 
       assert source =~ "max-width: 480px"
