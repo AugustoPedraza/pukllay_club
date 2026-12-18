@@ -844,6 +844,70 @@ defmodule PukllayClubWeb.Layouts do
   end
 
   @doc """
+  The list that opens under the header while a name is being typed.
+  Each row is the game itself, so a tap opens that game.
+
+  A game that is also for sale (`sale_price` set) is listed again below an
+  Outlet separator. That second row opens the sale page. Games that are
+  not for sale stay as a single row, and the separator stays hidden.
+  """
+  attr :open, :boolean, required: true
+  attr :query, :string, required: true
+  attr :games, :list, required: true
+
+  def search_suggestions(assigns) do
+    assigns = assign(assigns, :outlet, Enum.filter(assigns.games, &is_integer(&1.sale_price)))
+
+    ~H"""
+    <nav
+      :if={@open and @query != ""}
+      id="pk-search-suggestions"
+      class="pk-search-suggestions"
+      aria-label="Juegos que coinciden"
+    >
+      <.suggestion_row
+        :for={game <- @games}
+        id={"search-suggestion-#{game.id}"}
+        game={game}
+        sale={false}
+      />
+      <div :if={@outlet != []} id="pk-search-suggestions-outlet" class="pk-search-suggestions-sep">
+        <span>Outlet</span>
+      </div>
+      <.suggestion_row
+        :for={game <- @outlet}
+        id={"search-suggestion-outlet-#{game.id}"}
+        game={game}
+        sale={true}
+      />
+      <p :if={@games == []} class="pk-search-suggestions-empty">Ningún juego coincide.</p>
+    </nav>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :game, :map, required: true
+  attr :sale, :boolean, required: true
+
+  defp suggestion_row(assigns) do
+    ~H"""
+    <.link id={@id} navigate={suggestion_path(@game, @sale)} class="pk-search-suggestion min-h-11">
+      <span class="pk-search-suggestion-cover">
+        <img :if={@game.thumbnail_url} src={@game.thumbnail_url} alt="" class="pk-poster-img" />
+        <.icon :if={!@game.thumbnail_url} name="hero-puzzle-piece" class="size-5" />
+      </span>
+      <span class="pk-search-suggestion-name">{@game.name}</span>
+      <span :if={@sale} class="pk-search-suggestion-price">
+        {PukllayClub.Catalog.Sections.format_price(@game.sale_price)}
+      </span>
+    </.link>
+    """
+  end
+
+  defp suggestion_path(game, true), do: ~p"/juegos/#{game}?venta=1"
+  defp suggestion_path(game, false), do: ~p"/juegos/#{game}"
+
+  @doc """
   Desktop "Explorar categorías" mega-menu — trigger + backdrop + panel
   (SHELL-01, sketch 020 Round 2 items 4/5 + Round 3 alignment fix).
   Rendered via the `nav_menu` slot on `app/1`, threaded into `header_inner/1`

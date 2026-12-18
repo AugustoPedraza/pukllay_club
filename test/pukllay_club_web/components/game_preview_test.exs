@@ -196,6 +196,16 @@ defmodule PukllayClubWeb.GamePreviewTest do
       assert html =~ ~s(aria-modal="true")
       assert html =~ ~s(aria-labelledby="game-preview-sheet-title")
     end
+
+    test "a phone-width layout skips the hover preview and the tap sheet" do
+      source =
+        Path.expand("../../../lib/pukllay_club_web/components/game_preview.ex", __DIR__)
+        |> File.read!()
+
+      assert source =~ "max-width: 480px"
+      assert source =~ "phoneLayout()"
+      assert source =~ "if (this.phoneLayout()) return"
+    end
   end
 
   # quick 260913-1s5: daisyUI's `.btn-circle` sets `width: var(--size);

@@ -1559,4 +1559,36 @@ defmodule PukllayClub.CatalogTest do
       assert length(groups.published) == 1
     end
   end
+
+  describe "suggest_published/1" do
+    test "narrows as the typed name grows and skips anything not published" do
+      game_fixture(%{name: "Catan"})
+      game_fixture(%{name: "Carcassonne"})
+      game_fixture(%{name: "Azul"})
+      game_fixture(%{name: "Catan Borrador", status: :draft})
+
+      names = fn q -> q |> Catalog.suggest_published() |> Enum.map(& &1.name) end
+
+      assert names.("c") == ["Carcassonne", "Catan"]
+      assert names.("ca") == ["Carcassonne", "Catan"]
+      assert names.("cat") == ["Catan"]
+      assert names.("") == []
+      refute "Azul" in names.("c")
+      refute "Catan Borrador" in names.("c")
+    end
+
+    test "marks a match that is also for sale in Outlet and leaves the others unmarked" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      catan = game_fixture(%{name: "Catan"})
+      game_fixture(%{name: "Carcassonne"})
+      {:ok, _} = PukllayClub.Catalog.Sections.add_game(outlet, catan.id, 65_000)
+
+      games = Catalog.suggest_published("ca")
+      by_name = Map.new(games, &{&1.name, &1.sale_price})
+
+      assert by_name |> Map.keys() |> Enum.sort() == ["Carcassonne", "Catan"]
+      assert by_name["Catan"] == 65_000
+      assert by_name["Carcassonne"] == nil
+    end
+  end
 end

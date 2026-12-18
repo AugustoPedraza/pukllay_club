@@ -373,12 +373,75 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.text()
 
       assert crumb_current_text == "Juego Detalle Shell"
+      assert html =~ "pk-crumb-back"
+      assert html =~ "hero-chevron-left"
       assert html =~ "pk-footer"
     end
 
-    test "the header renders a role=search form whose action is the catalog root (01.1-08)", %{
-      conn: conn
-    } do
+    test "typing in the header search lists the matching games, and each row opens that game",
+         %{conn: conn} do
+      current = game_fixture(%{name: "Azul"})
+      catan = game_fixture(%{name: "Catan"})
+      carcassonne = game_fixture(%{name: "Carcassonne"})
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{current}")
+      view |> element(".pk-search-morph-toggle") |> render_click()
+
+      html = view |> form("form[role='search']") |> render_change(%{q: "Ca"})
+
+      assert html =~ "pk-search-suggestions"
+      assert has_element?(view, "#search-suggestion-#{catan.id}", "Catan")
+
+      assert has_element?(
+               view,
+               "#search-suggestion-#{catan.id} img[src='#{catan.thumbnail_url}']"
+             )
+
+      assert has_element?(view, "#search-suggestion-#{carcassonne.id}", "Carcassonne")
+      refute has_element?(view, "#search-suggestion-#{current.id}")
+
+      href =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query("#search-suggestion-#{catan.id}")
+        |> LazyHTML.attribute("href")
+        |> List.first()
+
+      assert href =~ "/juegos/"
+      refute has_element?(view, "#pk-search-suggestions-outlet")
+    end
+
+    test "a match that is also in Outlet is listed again under an Outlet separator", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      current = game_fixture(%{name: "Azul"})
+      catan = game_fixture(%{name: "Catan"})
+      other = game_fixture(%{name: "Carcassonne"})
+      {:ok, _} = Sections.add_game(outlet, catan.id, 65_000)
+
+      {:ok, view, _html} = live(conn, ~p"/juegos/#{current}")
+      view |> element(".pk-search-morph-toggle") |> render_click()
+
+      html = view |> form("#detail-search-form") |> render_change(%{q: "Ca"})
+
+      assert has_element?(view, "#pk-search-suggestions-outlet", "Outlet")
+      assert has_element?(view, "#search-suggestion-#{catan.id}", "Catan")
+      assert has_element?(view, "#search-suggestion-outlet-#{catan.id}", "Catan")
+      refute has_element?(view, "#search-suggestion-outlet-#{other.id}")
+
+      href = fn id ->
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(id)
+        |> LazyHTML.attribute("href")
+        |> List.first()
+      end
+
+      assert href.("#search-suggestion-#{catan.id}") =~ "/juegos/"
+      refute href.("#search-suggestion-#{catan.id}") =~ "venta=1"
+      assert href.("#search-suggestion-outlet-#{catan.id}") =~ "venta=1"
+    end
+
+    test "the header search stays on the page and only lists suggestions", %{conn: conn} do
       game = game_fixture()
 
       {:ok, _view, html} = live(conn, ~p"/juegos/#{game}")
@@ -390,7 +453,8 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.to_html()
 
       assert header_html =~ ~s(role="search")
-      assert header_html =~ ~s(action="/")
+      assert header_html =~ ~s(phx-submit="suggest")
+      refute header_html =~ ~s(action="/")
     end
 
     test "the #app-header subtree contains no join-CTA label (D-05 superseded, plan 01.1-08)", %{
@@ -3642,6 +3706,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
                "reserve",
                "select-image",
                "select-lightbox-image",
+               "suggest",
                "toggle-description",
                "validate-reservation"
              ],
@@ -3945,7 +4010,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
 
       filtered_html =
         index_view
-        |> form("#catalog-search-form")
+        |> form("#filter-modal-search")
         |> render_change(%{q: "Catán"})
 
       href =

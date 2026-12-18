@@ -143,7 +143,9 @@ defmodule PukllayClubWeb.CatalogLive.Show do
      # Header search-morph open/closed state (01.2-11 contract). Always
      # closed on arrival — unlike CatalogLive.Index there is no ?q= on this
      # URL to seed it from.
-     |> assign(:search_expanded, false)}
+     |> assign(:search_expanded, false)
+     |> assign(:search_q, "")
+     |> assign(:search_suggestions, [])}
   end
 
   # Quick task 260913-2x6 (T-2x6-04): the live-navigation half of the same
@@ -186,14 +188,30 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # a hardcoded `search_expanded={false}`: that avoided a crash, but left the
   # detail page's search input permanently collapsed (width 0, opacity 0,
   # pointer-events none) at every viewport — tapping the icon did nothing
-  # (debug search-broken-on-mobile-detail). What stays different from Index
-  # is only the slot's CONTENT: a plain native GET form to "/", submitted by
-  # the browser, so no search/filter event exists here.
+  # (debug search-broken-on-mobile-detail). Each keystroke only fills the
+  # suggestion list. The form does not submit to the catalog: a game opens
+  # when its row is tapped.
   @impl true
   def handle_event("open-search", _params, socket), do: {:noreply, assign(socket, :search_expanded, true)}
 
   @impl true
-  def handle_event("close-search", _params, socket), do: {:noreply, assign(socket, :search_expanded, false)}
+  def handle_event("close-search", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:search_expanded, false)
+     |> assign(:search_q, "")
+     |> assign(:search_suggestions, [])}
+  end
+
+  @impl true
+  def handle_event("suggest", %{"q" => q}, socket) do
+    q = String.slice(q, 0, 100)
+
+    {:noreply,
+     socket
+     |> assign(:search_q, q)
+     |> assign(:search_suggestions, Catalog.suggest_published(q))}
+  end
 
   # CarouselRow's .CarouselScroll hook pushes `carousel-load-more` from the
   # rail's own scroll listener on ANY page that renders a carousel row —
@@ -412,19 +430,23 @@ defmodule PukllayClubWeb.CatalogLive.Show do
       suppress_tab_bar
     >
       <:crumb>
-        <.link navigate={@catalog_path}>Ludoteca</.link>
+        <.link navigate={@catalog_path} class="pk-crumb-back">
+          <.icon name="hero-chevron-left" class="pk-crumb-back-icon size-6" />
+          <span>Ludoteca</span>
+        </.link>
         <span class="pk-crumb-sep">/</span>
         <span class="pk-crumb-current">{@game.name}</span>
       </:crumb>
       <:nav_search>
-        <form action={~p"/"} method="get" role="search">
+        <form id="detail-search-form" role="search" phx-change="suggest" phx-submit="suggest">
           <label for="detail-search-q" class="sr-only">Buscar juegos</label>
           <.input
             type="text"
             id="detail-search-q"
             name="q"
-            value=""
+            value={@search_q}
             placeholder="Buscar juegos…"
+            phx-debounce="150"
             maxlength="100"
           />
         </form>
@@ -438,6 +460,12 @@ defmodule PukllayClubWeb.CatalogLive.Show do
       wrapper used to provide between the masthead and the carousel row
       before this wrapper existed, so introducing it is not a visual
       regression. --%>
+      <Layouts.search_suggestions
+        open={@search_expanded}
+        query={@search_q}
+        games={@search_suggestions}
+      />
+
       <div id="detail-page" phx-hook=".DetailChrome">
         <script :type={Phoenix.LiveView.ColocatedHook} name=".DetailChrome">
           export default {

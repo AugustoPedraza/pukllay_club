@@ -90,6 +90,44 @@ defmodule PukllayClub.Catalog do
     |> Repo.all()
   end
 
+  @suggest_limit 20
+
+  @doc """
+  Games to offer while someone is still typing in the public search.
+
+  Published games whose name contains the typed text, with names that
+  start with it listed first. Capped at #{@suggest_limit}. A blank query
+  returns nothing, so the list stays closed until there is something to match.
+
+  A game that is also for sale in Outlet comes back with `sale_price` set.
+  The others keep it nil, so the search list can repeat only those games
+  under an Outlet separator.
+  """
+  def suggest_published(q) when is_binary(q) do
+    term = q |> String.trim() |> String.slice(0, 100)
+
+    if term == "" do
+      []
+    else
+      pattern = "%" <> escape_ilike(term) <> "%"
+      prefix = escape_ilike(term) <> "%"
+
+      Game
+      |> published_only()
+      |> where([g], ilike(g.name, ^pattern))
+      |> order_by([g],
+        asc: fragment("CASE WHEN ? ILIKE ? THEN 0 ELSE 1 END", g.name, ^prefix),
+        asc: g.name,
+        asc: g.id
+      )
+      |> limit(@suggest_limit)
+      |> Repo.all()
+      |> attach_sale_prices()
+    end
+  end
+
+  def suggest_published(_other), do: []
+
   @doc """
   The one composed query serving filtering, faceting, searching, sorting,
   and pagination together (CATALOG-02/03/04, D-14/D-15).
@@ -1092,6 +1130,22 @@ defmodule PukllayClub.Catalog do
       _other ->
         games
     end
+  end
+
+  defp attach_sale_prices([]), do: []
+
+  defp attach_sale_prices(games) do
+    ids = Enum.map(games, & &1.id)
+
+    prices =
+      SectionGame
+      |> join(:inner, [sg], s in Section, on: s.id == sg.section_id)
+      |> where([sg, s], s.outlet == true and sg.game_id in ^ids and not is_nil(sg.price))
+      |> select([sg], {sg.game_id, sg.price})
+      |> Repo.all()
+      |> Map.new()
+
+    Enum.map(games, fn game -> %{game | sale_price: Map.get(prices, game.id)} end)
   end
 
   defp attach_outlet_prices([], _section_id), do: []
