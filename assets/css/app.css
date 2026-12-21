@@ -3335,6 +3335,11 @@ body.pk-sheet-open {
    file already uses for `body:has(#about-hero.is-docked)` and
    `body:has(#about-hero[data-morph-armed])`, Baseline-2023. */
 body:has(#pk-nav-drawer.is-open) .pk-drawer-backdrop {
+  /* Above 480px the backdrop's base rule is display:none. The phone block
+     turns it on for every state; desktop only needs it while the drawer is
+     open, which is how Perfil reaches the theme control on a wide admin
+     screen (admin pages render no footer). */
+  display: block;
   opacity: 1;
   pointer-events: auto;
 }
@@ -3394,7 +3399,29 @@ body:has(#pk-nav-drawer.is-open) .pk-drawer-backdrop {
 }
 
 .pk-drawer.is-open {
+  /* Above 480px `.pk-drawer` is display:none, so Perfil can add .is-open
+     and the panel still paints nothing. Admin has no footer, and the theme
+     control lives in this drawer, so the open state has to show the panel
+     at every width. The phone block already sets display:flex on the closed
+     drawer; this rule is what desktop was missing. */
+  display: flex;
   transform: translateX(0);
+}
+
+/* Above the phone width the closed drawer used to stay display:none, and
+   the open rule flipped it to flex in the same frame as translateX(0).
+   display cannot interpolate, so the browser never painted the off-canvas
+   start and Perfil popped the panel in. Keeping the closed drawer and its
+   backdrop displayed lets the existing transform and opacity transitions
+   run. The phone block already does this below 480px. */
+@media not all and (max-width: 480px) {
+  .pk-drawer {
+    display: flex;
+  }
+
+  .pk-drawer-backdrop {
+    display: block;
+  }
 }
 
 .pk-drawer-header {

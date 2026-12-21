@@ -1604,6 +1604,68 @@ defmodule PukllayClubWeb.LayoutsTest do
         end
 
       assert open_rule =~ ~r/transform:\s*translateX\(0\)/
+
+      # Admin pages render no footer, and the phone drawer is the only place
+      # the theme control lives once the footer is gone. Above 480px the base
+      # `.pk-drawer` rule is `display: none`, so an open drawer that does not
+      # also declare `display` stays invisible and desktop staff cannot reach
+      # Sistema / Claro / Oscuro.
+      assert open_rule =~ ~r/display:\s*flex/,
+             "An open drawer must set display:flex. Above 480px the closed drawer is " <>
+               "display:none, and admin has no footer theme control, so without this " <>
+               "desktop staff cannot switch the theme."
+    end
+
+    test "an open drawer shows its backdrop above the phone width" do
+      css = File.read!(@app_css_path)
+
+      open_backdrop =
+        case Regex.run(
+               ~r/(?m)^body:has\(#pk-nav-drawer\.is-open\) \.pk-drawer-backdrop\s*\{([^}]*)\}/s,
+               css
+             ) do
+          [_, body] -> body
+          nil -> flunk("no top-level open-drawer backdrop rule found in assets/css/app.css")
+        end
+
+      assert open_backdrop =~ ~r/display:\s*block/,
+             "The open-drawer backdrop must set display:block. Above 480px the backdrop " <>
+               "is display:none, so a desktop drawer would open with no way to dismiss it " <>
+               "by tapping outside."
+    end
+
+    test "above the phone width the closed drawer stays displayed so Perfil can slide it open" do
+      css = File.read!(@app_css_path)
+
+      # display:none -> display:flex cannot interpolate, so a drawer that is
+      # hidden until .is-open pops in with no slide. The phone block already
+      # keeps the closed drawer displayed and off-canvas; desktop has to do
+      # the same or Perfil opens with no animation.
+      desktop =
+        ~r/@media not all and \(max-width: 480px\)\s*\{(.*?)\n\}/s
+        |> Regex.scan(css)
+        |> Enum.map_join("\n", fn [_, body] -> body end)
+
+      assert desktop != "",
+             "no `@media not all and (max-width: 480px)` block in assets/css/app.css"
+
+      drawer_rules =
+        ~r/\.pk-drawer\s*\{([^}]*)\}/
+        |> Regex.scan(desktop)
+        |> Enum.map(fn [_, body] -> body end)
+
+      assert Enum.any?(drawer_rules, &(&1 =~ ~r/display:\s*flex/)),
+             "Above 480px the closed drawer must stay display:flex. Hiding it until " <>
+               ".is-open skips the translateX slide, so Perfil opens with no animation."
+
+      backdrop_rules =
+        ~r/\.pk-drawer-backdrop\s*\{([^}]*)\}/
+        |> Regex.scan(desktop)
+        |> Enum.map(fn [_, body] -> body end)
+
+      assert Enum.any?(backdrop_rules, &(&1 =~ ~r/display:\s*block/)),
+             "Above 480px the closed backdrop must stay display:block. Hiding it until " <>
+               "the drawer opens skips the opacity fade."
     end
 
     test "the hamburger renders before the brand wordmark in header DOM order" do
@@ -1775,6 +1837,17 @@ defmodule PukllayClubWeb.LayoutsTest do
 
       refute components_css =~ ~r/bottom:\s*calc\(var\(--pk-tab-bar-total-h\)/
       assert chrome_css =~ ~r/\.pk-admin-has-tab-bar\s*\{\s*padding-bottom:\s*var\(--pk-tab-bar-total-h\);/
+    end
+
+    test "in dark theme the selected admin section uses the white content color" do
+      chrome_css =
+        File.read!(Path.expand("../../../assets/css/admin/chrome.css", __DIR__))
+
+      assert chrome_css =~
+               ~r/\[data-theme="dark"\]\s+\.pk-admin-tab\.is-active\s*\{[^}]*color:\s*var\(--color-primary-content\)/,
+             "A selected Admin, Juegos, Estantes, or Web tab stays on --color-primary in " <>
+               "dark theme. That purple sits on the dark accent fill and is hard to read. " <>
+               "The selected label has to use --color-primary-content, which is white."
     end
 
     # The CSS contract above is inert until a page actually applies the class.
