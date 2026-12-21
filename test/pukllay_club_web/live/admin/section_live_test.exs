@@ -1553,5 +1553,95 @@ defmodule PukllayClubWeb.Admin.SectionLiveTest do
       refute html =~ ">Precio<"
       assert Sections.outlet_price(game.id) == 15_000
     end
+
+    test "staff can save a discount percent and whether the game is new or used", %{conn: conn} do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Splendor con descuento"})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{outlet.id}")
+      lv |> form("#section-member-search", %{q: "Splendor con descuento"}) |> render_change()
+      lv |> element("#section-search-result-#{game.id}") |> render_click()
+
+      assert has_element?(lv, "#outlet-discount-input")
+      assert has_element?(lv, "#outlet-condition-input")
+      refute has_element?(lv, "#outlet-original-price-input")
+
+      html =
+        lv
+        |> form("#outlet-price-form", %{
+          "price" => "150000",
+          "discount" => "40",
+          "condition" => "usado",
+          "game-id" => to_string(game.id)
+        })
+        |> render_submit()
+
+      assert html =~ "$90.000"
+      offer = Sections.outlet_offer(game.id)
+      assert offer.price == 90_000
+      assert offer.original_price == 150_000
+      assert offer.condition == "usado"
+    end
+
+    test "the discount percent updates the final price before saving", %{conn: conn} do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Splendor con vista previa"})
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{outlet.id}")
+      lv |> form("#section-member-search", %{q: "Splendor con vista previa"}) |> render_change()
+      lv |> element("#section-search-result-#{game.id}") |> render_click()
+
+      html =
+        lv
+        |> form("#outlet-price-form", %{
+          "price" => "86000",
+          "discount" => "24",
+          "game-id" => to_string(game.id)
+        })
+        |> render_change()
+
+      assert html =~ "Precio final"
+      assert html =~ "$65.360"
+    end
+
+    test "reopening a discounted game shows the original price and the percent", %{conn: conn} do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Splendor ya rebajado"})
+      {:ok, _} = Sections.add_game(outlet, game.id, 90_000, original_price: 150_000, condition: "nuevo")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{outlet.id}")
+      lv |> element("button[aria-label='Precio de Splendor ya rebajado']") |> render_click()
+
+      assert lv |> element("#outlet-price-input") |> render() =~ ~s(value="150000")
+      assert lv |> element("#outlet-discount-input") |> render() =~ ~s(value="40")
+    end
+
+    test "saving a reopened discount keeps the stored sale price when the percent is unchanged", %{
+      conn: conn
+    } do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Splendor con precio guardado"})
+
+      {:ok, _} =
+        Sections.add_game(outlet, game.id, 65_000, original_price: 86_000, condition: "usado")
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/secciones/#{outlet.id}")
+      lv |> element("button[aria-label='Precio de Splendor con precio guardado']") |> render_click()
+
+      assert lv |> element("#outlet-final-price") |> render() =~ "$65.000"
+
+      lv
+      |> form("#outlet-price-form", %{
+        "price" => "86000",
+        "discount" => "24",
+        "condition" => "usado",
+        "game-id" => to_string(game.id)
+      })
+      |> render_submit()
+
+      offer = Sections.outlet_offer(game.id)
+      assert offer.price == 65_000
+      assert offer.original_price == 86_000
+    end
   end
 end

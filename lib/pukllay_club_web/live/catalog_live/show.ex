@@ -139,7 +139,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
      |> assign(:reservation_open, false)
      |> assign(:reservation_name, "")
      |> assign(:reservation_error, nil)
-     |> assign(:sale_price, sale_price(params, game))
+     |> assign_outlet_offer(params, game)
      # Header search-morph open/closed state (01.2-11 contract). Always
      # closed on arrival — unlike CatalogLive.Index there is no ?q= on this
      # URL to seed it from.
@@ -167,7 +167,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
     canonical_id = Phoenix.Param.to_param(socket.assigns.game)
 
     if id == canonical_id do
-      {:noreply, assign(socket, :sale_price, sale_price(params, socket.assigns.game))}
+      {:noreply, assign_outlet_offer(socket, params, socket.assigns.game)}
     else
       {:noreply, push_patch(socket, to: canonical_path(socket.assigns.game, uri), replace: true)}
     end
@@ -578,6 +578,7 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                     <div class="absolute right-3 top-3 z-10">
                       <.share_control id="detail-share-buybox" game={@game} />
                     </div>
+                    <span :if={@sale_price} class="pk-outlet-mark">Outlet</span>
 
                     <button
                       :if={@selected_image}
@@ -685,7 +686,21 @@ defmodule PukllayClubWeb.CatalogLive.Show do
                 needs one for a conditional child). --%>
                 <div class="pk-reading-section">
                   <h1 id="detail-title-block" class="font-display text-3xl">{@game.name}</h1>
-                  <p :if={@sale_price} class="pk-sale-price">{Sections.format_price(@sale_price)}</p>
+                  <div :if={@sale_price} class="pk-sale-offer">
+                    <span :if={@sale_condition} class="pk-sale-condition">{condition_label(
+                      @sale_condition
+                    )}</span>
+                    <p :if={@original_price} class="pk-sale-was">
+                      {Sections.format_price(@original_price)}
+                    </p>
+                    <span class="pk-sale-now">
+                      <p class="pk-sale-price">{Sections.format_price(@sale_price)}</p>
+                      <span
+                        :if={Sections.discount_label(@original_price, @sale_price)}
+                        class="pk-sale-off"
+                      >{Sections.discount_label(@original_price, @sale_price)}</span>
+                    </span>
+                  </div>
                 </div>
 
                 <%!-- Sketch 042's winner: chips sit right after the
@@ -1378,13 +1393,26 @@ defmodule PukllayClubWeb.CatalogLive.Show do
   # string exists in exactly one place in the source and can never drift
   # between the two surfaces.
   defp reservation_cta_label(nil), do: "Reservar para el sábado"
-  defp reservation_cta_label(_price), do: "Reservar"
+  defp reservation_cta_label(_price), do: "Consultar"
 
   defp reservation_send_label(nil), do: "Reservar por WhatsApp"
   defp reservation_send_label(_price), do: "Consultar por WhatsApp"
 
-  defp sale_price(%{"venta" => "1"}, %Game{id: id}), do: Sections.outlet_price(id)
-  defp sale_price(_params, _game), do: nil
+  defp assign_outlet_offer(socket, params, game) do
+    offer = outlet_offer(params, game)
+
+    socket
+    |> assign(:sale_price, offer && offer.price)
+    |> assign(:original_price, offer && offer.original_price)
+    |> assign(:sale_condition, offer && offer.condition)
+  end
+
+  defp outlet_offer(%{"venta" => "1"}, %Game{id: id}), do: Sections.outlet_offer(id)
+  defp outlet_offer(_params, _game), do: nil
+
+  defp condition_label("nuevo"), do: "Nuevo"
+  defp condition_label("usado"), do: "Usado"
+  defp condition_label(_condition), do: nil
 
   # D-09/D-10 framing: asks the club to have the game set up at the next
   # Saturday session — never to lend/take it home. That FRAMING is the part

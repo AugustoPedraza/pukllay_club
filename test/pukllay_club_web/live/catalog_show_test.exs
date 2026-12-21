@@ -23,13 +23,49 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
       {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
       assert sale =~ ~s(<h1 id="detail-title-block")
       assert sale =~ ~s(<p class="pk-sale-price">$15.000</p>)
-      assert sale =~ "Reservar"
-      refute sale =~ "Reservar · "
+      assert sale =~ "Consultar"
+      refute sale =~ "Reservar"
       refute sale =~ "Reservar para el sábado"
 
       {:ok, _lv, regular} = live(conn, ~p"/juegos/#{game}")
       refute regular =~ "$15.000"
       assert regular =~ "Reservar para el sábado"
+      refute regular =~ "pk-outlet-mark"
+    end
+
+    test "the sale page shows the earlier price, the condition, and the Outlet mark", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Azul con descuento"})
+
+      {:ok, _} =
+        Sections.add_game(outlet, game.id, 85_000, original_price: 150_000, condition: "usado")
+
+      {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
+
+      assert sale =~ "pk-outlet-mark"
+      assert sale =~ "Outlet"
+      assert sale =~ ~s(class="pk-sale-was")
+      assert sale =~ "$150.000"
+      assert sale =~ ~s(class="pk-sale-price")
+      assert sale =~ "$85.000"
+      assert sale =~ "Usado"
+      assert sale =~ "Consultar"
+      assert sale =~ ~s(class="pk-sale-off")
+      assert sale =~ "-43%"
+    end
+
+    test "a sale with only one price shows that price and no earlier price", %{conn: conn} do
+      outlet = PukllayClub.Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Azul con un precio"})
+      {:ok, _} = Sections.add_game(outlet, game.id, 85_000)
+
+      {:ok, _lv, sale} = live(conn, ~p"/juegos/#{game}?venta=1")
+
+      assert sale =~ "$85.000"
+      refute sale =~ "pk-sale-was"
+      refute sale =~ ~s(class="pk-sale-off")
+      refute sale =~ "Usado"
+      refute sale =~ "Nuevo"
     end
 
     test "the outlet WhatsApp message names the game and uses the name the visitor typed", %{conn: conn} do

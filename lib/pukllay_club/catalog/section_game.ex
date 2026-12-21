@@ -14,6 +14,8 @@ defmodule PukllayClub.Catalog.SectionGame do
     belongs_to :game, PukllayClub.Catalog.Game
     field :position, :integer
     field :price, :integer
+    field :original_price, :integer
+    field :condition, :string
 
     timestamps()
   end

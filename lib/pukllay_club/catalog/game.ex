@@ -47,6 +47,8 @@ defmodule PukllayClub.Catalog.Game do
     field :enrichment_status, :string, default: "pending"
     # Set only while rendering the Outlet section. Never stored on the game.
     field :sale_price, :integer, virtual: true
+    field :original_price, :integer, virtual: true
+    field :sale_condition, :string, virtual: true
     # Lifecycle status (D-04/D-08, migration `add_status_to_games`) — every
     # public read path in `PukllayClub.Catalog` filters on this; the admin
     # read path (`get_game!/1`) does not. Defaults to `:published` because

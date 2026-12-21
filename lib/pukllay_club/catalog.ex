@@ -1141,11 +1141,11 @@ defmodule PukllayClub.Catalog do
       SectionGame
       |> join(:inner, [sg], s in Section, on: s.id == sg.section_id)
       |> where([sg, s], s.outlet == true and sg.game_id in ^ids and not is_nil(sg.price))
-      |> select([sg], {sg.game_id, sg.price})
+      |> select([sg], {sg.game_id, {sg.price, sg.original_price, sg.condition}})
       |> Repo.all()
       |> Map.new()
 
-    Enum.map(games, fn game -> %{game | sale_price: Map.get(prices, game.id)} end)
+    Enum.map(games, &put_outlet_offer(&1, Map.get(prices, &1.id)))
   end
 
   defp attach_outlet_prices([], _section_id), do: []
@@ -1154,12 +1154,18 @@ defmodule PukllayClub.Catalog do
     prices =
       SectionGame
       |> where([sg], sg.section_id == ^section_id and sg.game_id in ^Enum.map(games, & &1.id))
-      |> select([sg], {sg.game_id, sg.price})
+      |> select([sg], {sg.game_id, {sg.price, sg.original_price, sg.condition}})
       |> Repo.all()
       |> Map.new()
 
-    Enum.map(games, fn game -> %{game | sale_price: Map.get(prices, game.id)} end)
+    Enum.map(games, &put_outlet_offer(&1, Map.get(prices, &1.id)))
   end
+
+  defp put_outlet_offer(game, {price, original_price, condition}) do
+    %{game | sale_price: price, original_price: original_price, sale_condition: condition}
+  end
+
+  defp put_outlet_offer(game, nil), do: game
 
   # Dispatches on the section's own `kind`/`sort` (loaded from the
   # database, never client input). `manual` joins `section_games`;

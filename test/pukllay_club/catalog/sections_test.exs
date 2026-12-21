@@ -668,6 +668,56 @@ defmodule PukllayClub.Catalog.SectionsTest do
       assert listed.sale_price == nil
     end
 
+    test "an earlier price and a condition stay on the Outlet membership" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Caja con descuento", status: :published})
+
+      assert {:ok, _section} =
+               Sections.add_game(outlet, game.id, 85_000,
+                 original_price: 150_000,
+                 condition: "usado"
+               )
+
+      offer = Sections.outlet_offer(game.id)
+      assert offer.price == 85_000
+      assert offer.original_price == 150_000
+      assert offer.condition == "usado"
+
+      rows = Catalog.list_home_sections()
+      outlet_row = Enum.find(rows, &(&1.title == "Outlet"))
+      listed = Enum.find(outlet_row.games, &(&1.id == game.id))
+      assert listed.sale_price == 85_000
+      assert listed.original_price == 150_000
+      assert listed.sale_condition == "usado"
+    end
+
+    test "one sale price is enough, and an earlier price must be higher than the sale price" do
+      outlet = Repo.get_by!(Section, outlet: true)
+      game = game_fixture(%{name: "Caja con un precio", status: :published})
+
+      assert {:ok, _section} = Sections.add_game(outlet, game.id, 85_000)
+      offer = Sections.outlet_offer(game.id)
+      assert offer.price == 85_000
+      assert offer.original_price == nil
+      assert offer.condition == nil
+
+      assert {:error, :invalid_original_price} =
+               Sections.update_price(outlet, game.id, 85_000, original_price: 85_000)
+
+      assert {:error, :invalid_condition} =
+               Sections.update_price(outlet, game.id, 85_000, condition: "roto")
+
+      assert {:ok, _section} =
+               Sections.update_price(outlet, game.id, 85_000,
+                 original_price: 150_000,
+                 condition: "nuevo"
+               )
+
+      offer = Sections.outlet_offer(game.id)
+      assert offer.original_price == 150_000
+      assert offer.condition == "nuevo"
+    end
+
     test "one copy already in another section cannot also go to Outlet" do
       outlet = Repo.get_by!(Section, outlet: true)
       other = section_fixture(%{kind: :manual, sort: :manual})
