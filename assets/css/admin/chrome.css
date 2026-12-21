@@ -174,6 +174,17 @@
   color: var(--color-primary);
 }
 
+/* Dark theme: the selected fill is --color-accent (#33224D) and
+   --color-primary is a mid purple, so the selected label disappears into
+   the row. --color-primary-content is white in this theme. */
+[data-theme="dark"] .pk-admin-tab.is-active {
+  color: var(--color-primary-content);
+}
+
+[data-theme="dark"] .pk-admin-tab.is-active .pk-admin-tab-icon {
+  color: var(--color-primary-content);
+}
+
 .pk-admin-tab.is-active .pk-admin-tab-icon {
   background: var(--color-accent);
   color: var(--color-accent-content);
