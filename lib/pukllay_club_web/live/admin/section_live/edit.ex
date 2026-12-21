@@ -54,6 +54,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
          |> assign(:removed, nil)
          |> assign(:price_game, nil)
          |> assign(:price_input, "")
+         |> assign(:discount_input, "")
+         |> assign(:condition_input, "")
+         |> assign(:final_price_label, nil)
          |> assign(:price_error, nil)
          |> assign(:confirm_delete, false)
          |> reload_members()}
@@ -120,6 +123,9 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
              socket
              |> assign(:price_game, game)
              |> assign(:price_input, price_input(socket, int_id))
+             |> assign(:discount_input, discount_input(socket, int_id))
+             |> assign(:condition_input, condition_input(socket, int_id))
+             |> assign_final_price()
              |> assign(:price_error, nil)}
         end
     end
@@ -129,14 +135,27 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
     {:noreply, assign(socket, :price_game, nil)}
   end
 
-  def handle_event("save-price", %{"game-id" => id, "price" => raw}, socket) do
+  def handle_event("preview-price", params, socket) do
+    {:noreply,
+     socket
+     |> assign(:price_input, Map.get(params, "price", ""))
+     |> assign(:discount_input, Map.get(params, "discount", ""))
+     |> assign(:condition_input, Map.get(params, "condition", ""))
+     |> assign_final_price()}
+  end
+
+  def handle_event("save-price", %{"game-id" => id, "price" => raw} = params, socket) do
     with int_id when not is_nil(int_id) <- parse_id(id),
-         {:ok, price} <- parse_price(raw) do
+         {:ok, listed_price} <- parse_price(raw),
+         {:ok, discount} <- parse_discount(Map.get(params, "discount", "")),
+         {:ok, price, original_price} <- resolved_offer(socket, listed_price, discount) do
+      opts = [original_price: original_price, condition: Map.get(params, "condition", "")]
+
       result =
         if Enum.any?(socket.assigns.members, &(&1.game_id == int_id)) do
-          Sections.update_price(socket.assigns.section, int_id, price)
+          Sections.update_price(socket.assigns.section, int_id, price, opts)
         else
-          Sections.add_game(socket.assigns.section, int_id, price)
+          Sections.add_game(socket.assigns.section, int_id, price, opts)
         end
 
       case result do
@@ -152,10 +171,22 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
         {:error, :invalid_price} ->
           {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
 
+        {:error, :invalid_discount} ->
+          {:noreply, assign(socket, :price_error, "El descuento tiene que ser un porcentaje entre 1 y 99.")}
+
+        {:error, :invalid_original_price} ->
+          {:noreply, assign(socket, :price_error, "El precio anterior tiene que ser mayor que el precio de venta.")}
+
+        {:error, :invalid_condition} ->
+          {:noreply, assign(socket, :price_error, "Elegí si el juego es nuevo o usado.")}
+
         {:error, reason} ->
           {:noreply, assign(socket, :price_error, add_error_message(reason) || "No se pudo guardar el precio.")}
       end
     else
+      {:error, :invalid_discount} ->
+        {:noreply, assign(socket, :price_error, "El descuento tiene que ser un porcentaje entre 1 y 99.")}
+
       _invalid ->
         {:noreply, assign(socket, :price_error, "El precio tiene que ser un número mayor a cero.")}
     end
@@ -320,7 +351,81 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
 
   defp price_input(socket, id) do
     case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+      %{original_price: price} when is_integer(price) -> Integer.to_string(price)
       %{price: price} when is_integer(price) -> Integer.to_string(price)
+      _none -> ""
+    end
+  end
+
+  defp discount_input(socket, id) do
+    case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+      %{original_price: original, price: sale} ->
+        case Sections.discount_percent(original, sale) do
+          percent when is_integer(percent) -> Integer.to_string(percent)
+          nil -> ""
+        end
+
+      _none ->
+        ""
+    end
+  end
+
+  defp assign_final_price(socket) do
+    assign(socket, :final_price_label, final_price_label(socket))
+  end
+
+  defp final_price_label(socket) do
+    with {:ok, listed_price} <- parse_price(socket.assigns.price_input),
+         {:ok, discount} <- parse_discount(socket.assigns.discount_input),
+         {:ok, price, _original_price} <- resolved_offer(socket, listed_price, discount) do
+      Sections.format_price(price)
+    else
+      _invalid -> nil
+    end
+  end
+
+  defp resolved_offer(socket, listed_price, discount) do
+    member =
+      socket.assigns.price_game &&
+        Enum.find(socket.assigns.members, &(&1.game_id == socket.assigns.price_game.id))
+
+    if keep_stored_sale?(member, listed_price, discount) do
+      {:ok, member.price, member.original_price}
+    else
+      offer_prices(listed_price, discount)
+    end
+  end
+
+  defp keep_stored_sale?(%{original_price: original, price: sale}, listed_price, discount)
+       when is_integer(original) and is_integer(sale) and is_integer(discount) do
+    original == listed_price and Sections.discount_percent(original, sale) == discount
+  end
+
+  defp keep_stored_sale?(_member, _listed_price, _discount), do: false
+
+  defp parse_discount(raw) when raw in [nil, "", "0"], do: {:ok, nil}
+
+  defp parse_discount(raw) when is_binary(raw) do
+    case Integer.parse(String.replace(raw, ~r/[^\d]/, "")) do
+      {percent, ""} when percent in 1..99 -> {:ok, percent}
+      _invalid -> {:error, :invalid_discount}
+    end
+  end
+
+  defp parse_discount(_other), do: {:error, :invalid_discount}
+
+  defp offer_prices(listed_price, nil), do: {:ok, listed_price, nil}
+
+  defp offer_prices(listed_price, discount) do
+    case Sections.sale_after_discount(listed_price, discount) do
+      {:ok, sale} -> {:ok, sale, listed_price}
+      {:error, :invalid_discount} -> {:error, :invalid_discount}
+    end
+  end
+
+  defp condition_input(socket, id) do
+    case Enum.find(socket.assigns.members, &(&1.game_id == id)) do
+      %{condition: condition} when condition in ["nuevo", "usado"] -> condition
       _none -> ""
     end
   end
@@ -482,7 +587,12 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
         open
         on_close={JS.push("close-price")}
       >
-        <form id="outlet-price-form" phx-submit="save-price" class="pk-admin-stacked-form">
+        <form
+          id="outlet-price-form"
+          phx-change="preview-price"
+          phx-submit="save-price"
+          class="pk-admin-stacked-form"
+        >
           <input type="hidden" name="game-id" value={@price_game.id} />
           <AdminComponents.field
             type="text"
@@ -490,8 +600,28 @@ defmodule PukllayClubWeb.Admin.SectionLive.Edit do
             name="price"
             value={@price_input}
             label="Precio"
-            placeholder="15000"
+            placeholder="150000"
             data-pk-sheet-autofocus
+          />
+          <AdminComponents.field
+            type="text"
+            id="outlet-discount-input"
+            name="discount"
+            value={@discount_input}
+            label="Descuento"
+            placeholder="40"
+          />
+          <p :if={@final_price_label} id="outlet-final-price" class="pk-admin-empty-note">
+            Precio final {@final_price_label}
+          </p>
+          <AdminComponents.field
+            type="select"
+            id="outlet-condition-input"
+            name="condition"
+            value={@condition_input}
+            label="Estado"
+            prompt="Sin indicar"
+            options={[{"Nuevo", "nuevo"}, {"Usado", "usado"}]}
           />
           <p :if={@price_error} class="pk-admin-web-add-error">{@price_error}</p>
           <AdminComponents.action anatomy="a1" role="principal" type="submit">

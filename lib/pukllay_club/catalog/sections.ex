@@ -199,30 +199,20 @@ defmodule PukllayClub.Catalog.Sections do
   a price.
   """
   def add_game(%Section{kind: :manual, outlet: true} = section, game_id, price) when is_integer(price) and price > 0 do
-    Repo.transaction(fn ->
-      cond do
-        already_member?(section.id, game_id) ->
-          Repo.rollback(:already_member)
-
-        single_copy_conflict?(section, game_id) ->
-          Repo.rollback(:single_copy)
-
-        true ->
-          Repo.insert!(%SectionGame{
-            section_id: section.id,
-            game_id: game_id,
-            position: next_member_position(section.id),
-            price: price
-          })
-
-          section
-      end
-    end)
+    add_game(section, game_id, price, [])
   end
 
   def add_game(%Section{kind: :manual, outlet: true}, _game_id, _price), do: {:error, :invalid_price}
 
-  def add_game(%Section{kind: :manual, outlet: true}, _game_id), do: {:error, :price_required}
+  def add_game(%Section{kind: :manual, outlet: true} = section, game_id, price, opts)
+      when is_integer(price) and price > 0 and is_list(opts) do
+    with {:ok, original_price} <- parse_original_price(Keyword.get(opts, :original_price), price),
+         {:ok, condition} <- parse_condition(Keyword.get(opts, :condition)) do
+      insert_outlet_game(section, game_id, price, original_price, condition)
+    end
+  end
+
+  def add_game(%Section{kind: :manual, outlet: true}, _game_id, _price, _opts), do: {:error, :invalid_price}
 
   @doc """
   Adds `game_id` to `section` at the next position (D-25). Only
@@ -235,6 +225,8 @@ defmodule PukllayClub.Catalog.Sections do
   Outlet refuses this arity (`{:error, :price_required}`): a sale row
   always goes through `add_game/3`.
   """
+  def add_game(%Section{kind: :manual, outlet: true}, _game_id), do: {:error, :price_required}
+
   def add_game(%Section{kind: :manual} = section, game_id) do
     Repo.transaction(fn ->
       cond do
@@ -278,16 +270,90 @@ defmodule PukllayClub.Catalog.Sections do
 
   def update_price(%Section{outlet: true}, _game_id, _price), do: {:error, :invalid_price}
 
+  def update_price(%Section{outlet: true} = section, game_id, price, opts)
+      when is_integer(price) and price > 0 and is_list(opts) do
+    with {:ok, original_price} <- parse_original_price(Keyword.get(opts, :original_price), price),
+         {:ok, condition} <- parse_condition(Keyword.get(opts, :condition)) do
+      save_outlet_offer(section, game_id, price, original_price, condition)
+    end
+  end
+
+  def update_price(%Section{outlet: true}, _game_id, _price, _opts), do: {:error, :invalid_price}
+
   @doc "The Outlet price for `game_id`, or nil when it is not for sale."
   def outlet_price(game_id) when is_integer(game_id) do
+    case outlet_offer(game_id) do
+      %{price: price} -> price
+      nil -> nil
+    end
+  end
+
+  @doc """
+  The Outlet offer for `game_id`: sale price, optional earlier price, and
+  optional condition (`"nuevo"` or `"usado"`). Nil when the game is not for sale.
+  """
+  def outlet_offer(game_id) when is_integer(game_id) do
     Repo.one(
       from sg in SectionGame,
         join: s in Section,
         on: s.id == sg.section_id,
-        where: sg.game_id == ^game_id and s.outlet == true,
-        select: sg.price
+        where: sg.game_id == ^game_id and s.outlet == true and not is_nil(sg.price),
+        select: %{price: sg.price, original_price: sg.original_price, condition: sg.condition}
     )
   end
+
+  defp insert_outlet_game(section, game_id, price, original_price, condition) do
+    Repo.transaction(fn ->
+      cond do
+        already_member?(section.id, game_id) ->
+          Repo.rollback(:already_member)
+
+        single_copy_conflict?(section, game_id) ->
+          Repo.rollback(:single_copy)
+
+        true ->
+          Repo.insert!(%SectionGame{
+            section_id: section.id,
+            game_id: game_id,
+            position: next_member_position(section.id),
+            price: price,
+            original_price: original_price,
+            condition: condition
+          })
+
+          section
+      end
+    end)
+  end
+
+  defp save_outlet_offer(section, game_id, price, original_price, condition) do
+    case Repo.get_by(SectionGame, section_id: section.id, game_id: game_id) do
+      nil -> {:error, :not_member}
+      row -> write_outlet_offer(row, section, price, original_price, condition)
+    end
+  end
+
+  defp write_outlet_offer(row, section, price, original_price, condition) do
+    row
+    |> change(price: price, original_price: original_price, condition: condition)
+    |> Repo.update()
+    |> case do
+      {:ok, _row} -> {:ok, section}
+      {:error, changeset} -> {:error, changeset}
+    end
+  end
+
+  defp parse_original_price(nil, _price), do: {:ok, nil}
+  defp parse_original_price("", _price), do: {:ok, nil}
+
+  defp parse_original_price(original, price) when is_integer(original) and original > price, do: {:ok, original}
+
+  defp parse_original_price(_original, _price), do: {:error, :invalid_original_price}
+
+  defp parse_condition(nil), do: {:ok, nil}
+  defp parse_condition(""), do: {:ok, nil}
+  defp parse_condition(condition) when condition in ["nuevo", "usado"], do: {:ok, condition}
+  defp parse_condition(_condition), do: {:error, :invalid_condition}
 
   @doc "Whole pesos as `$15.000`."
   def format_price(price) when is_integer(price) and price >= 0 do
@@ -300,6 +366,35 @@ defmodule PukllayClub.Catalog.Sections do
 
     "$#{formatted}"
   end
+
+  @doc "Discount from the earlier price to the sale price, as `-24%`."
+  def discount_label(original, sale) when is_integer(original) and is_integer(sale) and original > sale and sale > 0 do
+    percent = round((original - sale) * 100 / original)
+    "-#{percent}%"
+  end
+
+  def discount_label(_original, _sale), do: nil
+
+  @doc "Whole-number discount from the earlier price to the sale price."
+  def discount_percent(original, sale) when is_integer(original) and is_integer(sale) and original > sale and sale > 0 do
+    round((original - sale) * 100 / original)
+  end
+
+  def discount_percent(_original, _sale), do: nil
+
+  @doc "Sale price after a whole-number discount percent."
+  def sale_after_discount(original, percent)
+      when is_integer(original) and original > 0 and is_integer(percent) and percent in 1..99 do
+    sale = round(original * (100 - percent) / 100)
+
+    if sale > 0 and sale < original do
+      {:ok, sale}
+    else
+      {:error, :invalid_discount}
+    end
+  end
+
+  def sale_after_discount(_original, _percent), do: {:error, :invalid_discount}
 
   @doc """
   Places `game_id` in `section` at the chosen gap `slot` — the positional

@@ -1202,24 +1202,105 @@
 
 .pk-store-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.35rem 0.5rem;
   margin-top: 0.125rem;
 }
 
 .pk-store-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
   margin: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pk-sale-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .pk-sale-price {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--color-base-content);
+}
+
+.pk-sale-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pk-sale-was {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+.pk-sale-off {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.25rem;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pk-sale-condition {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.25rem;
+  background: var(--color-accent);
+  color: var(--color-accent-content);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pk-outlet-mark {
+  position: absolute;
+  top: 1.122rem;
+  left: -2.838rem;
+  z-index: 2;
+  width: 9.57rem;
+  padding: 0.2904rem 0;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-family: var(--font-display);
+  font-size: 1.254rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  text-align: center;
+  text-transform: uppercase;
+  transform: rotate(-45deg);
+  pointer-events: none;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--pk-shadow-color) 28%, transparent);
+}
+
+.pk-poster-frame .pk-outlet-mark {
+  top: 1.782rem;
+  left: -3.366rem;
+  width: 12.21rem;
+  padding: 0.396rem 0;
+  font-size: 1.584rem;
 }
 
 .pk-store-band {
@@ -1630,6 +1711,8 @@
    tight top, generous bottom padding so the title reads as attached to
    the poster rather than floating between two equal gaps. */
 .pk-card-poster {
+  position: relative;
+  overflow: hidden;
   aspect-ratio: 1 / 1.05;
 }
 
@@ -5201,6 +5284,7 @@ body:has(#pk-no-js-marker[data-no-js]) #app-header {
    defect G-01.2-5 was opened for. */
 .pk-poster-frame {
   position: relative;
+  overflow: hidden;
 }
 
 /* Poster-column reserve button, hidden below the detail layout breakpoint

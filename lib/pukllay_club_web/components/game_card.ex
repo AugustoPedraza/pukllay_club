@@ -55,6 +55,7 @@ defmodule PukllayClubWeb.GameCard do
   """
   use PukllayClubWeb, :html
 
+  alias PukllayClub.Catalog.Sections
   alias PukllayClub.Catalog.Vocabulary
   alias PukllayClubWeb.GamePreview
   alias PukllayClubWeb.GameText
@@ -115,10 +116,18 @@ defmodule PukllayClubWeb.GameCard do
         >
           <.icon name="hero-puzzle-piece" class="size-12" />
         </div>
+        <span :if={sale_price(@game)} class="pk-outlet-mark">Outlet</span>
         <div :if={@store} class="pk-store-scrim pk-card-caption">
           <h3>{@game.name}</h3>
           <div :if={sale_price(@game) || @band_label || @rating_label} class="pk-store-meta">
-            <p :if={sale_price(@game)} class="pk-store-price">{sale_price(@game)}</p>
+            <p :if={sale_price(@game)} class="pk-store-price">
+              <span :if={original_price(@game)} class="pk-sale-was">{original_price(@game)}</span>
+              <span class="pk-sale-now">
+                <span>{sale_price(@game)}</span>
+                <span :if={discount_label(@game)} class="pk-sale-off">{discount_label(@game)}</span>
+              </span>
+            </p>
+            <span :if={condition_label(@game)} class="pk-sale-condition">{condition_label(@game)}</span>
             <p :if={!sale_price(@game) && @band_label} class="pk-store-band">{@band_label}</p>
             <p :if={@rating_label} class="pk-store-rating">
               <.icon name="hero-star-solid" class="size-3" />
@@ -176,8 +185,25 @@ defmodule PukllayClubWeb.GameCard do
   defp maybe_query(query, key, value), do: query ++ [{key, value}]
 
   defp sale_price(%{sale_price: price}) when is_integer(price) do
-    PukllayClub.Catalog.Sections.format_price(price)
+    Sections.format_price(price)
   end
 
   defp sale_price(_game), do: nil
+
+  defp original_price(%{original_price: price, sale_price: sale})
+       when is_integer(price) and is_integer(sale) and price > sale do
+    Sections.format_price(price)
+  end
+
+  defp original_price(_game), do: nil
+
+  defp discount_label(%{original_price: original, sale_price: sale}) do
+    Sections.discount_label(original, sale)
+  end
+
+  defp discount_label(_game), do: nil
+
+  defp condition_label(%{sale_condition: "nuevo"}), do: "Nuevo"
+  defp condition_label(%{sale_condition: "usado"}), do: "Usado"
+  defp condition_label(_game), do: nil
 end

@@ -146,6 +146,44 @@ defmodule PukllayClubWeb.GameCardTest do
       assert hrefs != []
       assert Enum.all?(hrefs, &(&1 =~ "venta=1"))
     end
+
+    test "an Outlet card marks the cover and shows both prices and the condition" do
+      game = %{
+        @with_thumbnail
+        | sale_price: 85_000,
+          original_price: 150_000,
+          sale_condition: "nuevo"
+      }
+
+      html = render_component(&GameCard.game_card/1, id: "sale-card-offer", game: game, store: true)
+
+      assert html =~ "pk-outlet-mark"
+      assert html =~ "Outlet"
+      assert html =~ "pk-sale-was"
+      assert html =~ "$150.000"
+      assert html =~ "$85.000"
+      assert html =~ "Nuevo"
+      assert html =~ ~s(class="pk-sale-off")
+      assert html =~ "-43%"
+    end
+
+    test "an Outlet card with one price shows that price and no earlier price" do
+      game = %{@with_thumbnail | sale_price: 85_000}
+
+      html = render_component(&GameCard.game_card/1, id: "sale-card-one", game: game, store: true)
+
+      assert html =~ "$85.000"
+      refute html =~ "pk-sale-was"
+      refute html =~ ~s(class="pk-sale-off")
+    end
+
+    test "the discount badge rounds the percentage from the earlier price" do
+      game = %{@with_thumbnail | sale_price: 65_000, original_price: 86_000}
+
+      html = render_component(&GameCard.game_card/1, id: "sale-card-round", game: game, store: true)
+
+      assert html =~ "-24%"
+    end
   end
 
   describe "game_card/1 — escaping (T-01.8-06)" do
@@ -156,6 +194,53 @@ defmodule PukllayClubWeb.GameCardTest do
 
       assert html =~ "Ticket to Ride &amp; Friends"
       refute html =~ "Ticket to Ride & Friends\""
+    end
+  end
+
+  describe "Outlet ribbon" do
+    test "the Outlet mark is a diagonal corner ribbon in the club primary colors" do
+      css = File.read!(Path.expand("../../../assets/css/app.css", __DIR__))
+
+      [_, rule] = Regex.run(~r/\.pk-outlet-mark\s*\{([^}]+)\}/, css)
+
+      assert rule =~ "rotate(-45deg)"
+      assert rule =~ "var(--color-primary)"
+      assert rule =~ "var(--color-primary-content)"
+      assert rule =~ "width: 9.57rem"
+      assert rule =~ "font-size: 1.254rem"
+      refute rule =~ "border-radius"
+    end
+
+    test "the Nuevo or Usado tag is larger than the muted card meta" do
+      css = File.read!(Path.expand("../../../assets/css/app.css", __DIR__))
+
+      [_, rule] = Regex.run(~r/(?:^|\n)\.pk-sale-condition\s*\{([^}]+)\}/, css)
+
+      assert rule =~ "font-size: 0.875rem"
+      assert rule =~ "padding: 0.2rem 0.55rem"
+    end
+
+    test "the discount badge matches the Nuevo or Usado tag size" do
+      css = File.read!(Path.expand("../../../assets/css/app.css", __DIR__))
+
+      [_, off] = Regex.run(~r/(?:^|\n)\.pk-sale-off\s*\{([^}]+)\}/, css)
+      [_, condition] = Regex.run(~r/(?:^|\n)\.pk-sale-condition\s*\{([^}]+)\}/, css)
+
+      assert off =~ "font-size: 0.875rem"
+      assert off =~ "padding: 0.2rem 0.55rem"
+      assert condition =~ "font-size: 0.875rem"
+      assert condition =~ "padding: 0.2rem 0.55rem"
+    end
+
+    test "the cover clips the ribbon to the poster corner" do
+      css = File.read!(Path.expand("../../../assets/css/app.css", __DIR__))
+
+      [_, poster] = Regex.run(~r/(?:^|\n)\.pk-card-poster\s*\{([^}]+)\}/, css)
+      [_, frame] = Regex.run(~r/(?:^|\n)\.pk-poster-frame\s*\{([^}]+)\}/, css)
+
+      assert poster =~ "overflow: hidden"
+      assert poster =~ "position: relative"
+      assert frame =~ "overflow: hidden"
     end
   end
 
