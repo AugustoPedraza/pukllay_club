@@ -34,23 +34,11 @@ defmodule PukllayClubWeb.Plugs.OutletLandingRedirect do
   defp outlet_only?(filters) do
     case Catalog.outlet_section() do
       %{id: id} ->
-        filters.sections == [id] and unfiltered_except_sections?(filters)
+        filters.sections == [id] and
+          CatalogFilters.to_query(%{filters | sections: []}) == ""
 
       nil ->
         false
     end
-  end
-
-  defp unfiltered_except_sections?(filters) do
-    filters.q == "" and
-      filters.mechanics == [] and
-      filters.themes == [] and
-      filters.weight_bands == [] and
-      filters.designers == [] and
-      filters.artists == [] and
-      is_nil(filters.players) and
-      is_nil(filters.max_playtime) and
-      is_nil(filters.min_age) and
-      filters.sort == :name_asc
   end
 end
