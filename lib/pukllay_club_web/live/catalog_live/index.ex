@@ -238,6 +238,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
       kind: row.kind,
       rule_value: row.rule_value,
       featured?: row.featured?,
+      outlet?: row.outlet?,
       offset: row.offset,
       exhausted?: row.exhausted?,
       empty?: row.games == []
@@ -876,6 +877,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
   # `weight_bands`, bound-and-parameterize for `sections`).
   defp row_href(%{kind: :weight_band, rule_value: band}), do: band_href(band)
   defp row_href(%{kind: :recent}), do: nil
+  defp row_href(%{kind: :manual, outlet?: true}), do: ~p"/outlet"
   defp row_href(%{kind: :manual, section_id: id}), do: ~p"/?#{[sections: [id]]}"
 
   defp band_href(band), do: ~p"/?weight_bands=#{band}"
@@ -959,6 +961,7 @@ defmodule PukllayClubWeb.CatalogLive.Index do
       tuned, closed decision this task must not move. --%>
       <:nav_links>
         <.link navigate={~p"/"} aria-current="page">Inicio</.link>
+        <.link navigate={~p"/outlet"}>Outlet</.link>
         <.link navigate={~p"/quienes-somos"}>Quiénes Somos</.link>
       </:nav_links>
       <:nav_search>

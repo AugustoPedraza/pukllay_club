@@ -64,6 +64,14 @@ defmodule PukllayClubWeb.AboutLiveTest do
     test "renders nav-links with Quiénes Somos marked active, never a breadcrumb", %{conn: conn} do
       {:ok, _view, html} = live(conn, ~p"/quienes-somos")
 
+      nav_links_html =
+        html
+        |> LazyHTML.from_document()
+        |> LazyHTML.query(".pk-nav-links")
+        |> LazyHTML.to_html()
+
+      assert nav_links_html =~ ~s(href="/outlet")
+      assert nav_links_html =~ "Outlet"
       assert html =~ ~s(aria-current="page")
       refute html =~ "pk-nav-crumb"
     end
@@ -81,9 +89,11 @@ defmodule PukllayClubWeb.AboutLiveTest do
 
       doc = LazyHTML.from_document(html)
       inicio_link = doc |> LazyHTML.query(".pk-drawer-links a:first-child") |> LazyHTML.to_html()
+      outlet_link = doc |> LazyHTML.query(~s(.pk-drawer-links a[href="/outlet"])) |> LazyHTML.to_html()
       quienes_link = doc |> LazyHTML.query(".pk-drawer-links a:last-child") |> LazyHTML.to_html()
 
       refute inicio_link =~ ~s(aria-current="page")
+      refute outlet_link =~ ~s(aria-current="page")
       assert quienes_link =~ ~s(aria-current="page")
     end
   end

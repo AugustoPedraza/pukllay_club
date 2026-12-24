@@ -1456,7 +1456,7 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
       assert header_html =~ ~s(id="catalog-search-form")
     end
 
-    test "the nav-links slot renders the shared Inicio/Quiénes Somos wayfinding links, not shelf anchors (SHELL-01)",
+    test "the nav-links slot renders the shared Inicio/Outlet/Quiénes Somos wayfinding links, not shelf anchors (SHELL-01)",
          %{conn: conn} do
       game_fixture(%{name: "Nav Wayfinding Game", tags: ["#CreaConexiones"]})
 
@@ -1470,6 +1470,8 @@ defmodule PukllayClubWeb.CatalogLive.IndexTest do
 
       assert nav_links_html =~ ~s(href="/")
       assert nav_links_html =~ "Inicio"
+      assert nav_links_html =~ ~s(href="/outlet")
+      assert nav_links_html =~ "Outlet"
       assert nav_links_html =~ ~s(href="/quienes-somos")
       assert nav_links_html =~ "Quiénes Somos"
     end

@@ -1303,6 +1303,86 @@
   font-size: 1.584rem;
 }
 
+.pk-outlet-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 22rem;
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+}
+
+.pk-outlet-hero-covers {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.pk-outlet-hero-covers img {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.pk-outlet-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--pk-shadow-color) 78%, transparent);
+}
+
+.pk-outlet-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 22rem;
+  padding-top: 1rem;
+  padding-bottom: 2rem;
+}
+
+.pk-outlet-hero-copyblock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.pk-outlet-hero-eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.86;
+}
+
+.pk-outlet-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 12vw, 6.5rem);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+}
+
+.pk-outlet-hero-copy {
+  margin: 0;
+  max-width: 28rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.pk-outlet-hero-cta {
+  margin-top: 0.35rem;
+}
+
+.pk-outlet-list {
+  padding-top: 2rem;
+  padding-bottom: 1rem;
+}
+
 .pk-store-band {
   margin: 0;
   min-width: 0;
@@ -2160,7 +2240,7 @@ body.pk-sheet-open {
   align-items: center;
   gap: 1.5rem;
   /* Pinned for the same reason as the brand above. Left shrinkable, the links
-     collapse from their natural 166.3px to their 116.3px min-content and
+     collapse from their natural 231.5px to their min-content and
      "Quiénes Somos" wraps, growing the row exactly the same way — so
      shrink-proofing only the brand would relocate the bug, not remove it.
      With both text items pinned, .pk-search-morph.is-open's shrink guard is
@@ -6754,6 +6834,10 @@ main.pk-boundary-collapse {
   padding-bottom: 0;
 }
 
+main.pk-boundary-collapse:has(#outlet-hero) {
+  padding-top: 0;
+}
+
 main.pk-boundary-collapse .pk-shelf:last-of-type {
   margin-bottom: 0;
 }
@@ -6925,7 +7009,7 @@ body:has(#cierre) .pk-footer {
    header (debug search-pill-tablet-squeeze's original sweep for everything
    except the brand lockup, re-measured 2026-09-09 for the one-line lockup):
 
-     brand lockup (isologo+8+"PUKLLAY CLUB") 155.3px  nav links ...... 166.3px
+     brand lockup (isologo+8+"PUKLLAY CLUB") 155.3px  nav links ...... 231.5px
      cat-trigger, icon only ............ 44px  cat-trigger label .. 154.7px
      open pill (17.5rem) ............... 280px  row gap (.pk-nav-inner) 24px
      gutters (2 x --pk-gutter) .......... 64px
@@ -6945,10 +7029,16 @@ body:has(#cierre) .pk-footer {
    merged even where a width would coincide: retuning the detail masthead
    must not silently move the header. */
 
-/* Cat-trigger label reveal. Requirement: 155.3 + 166.3 + 44 + 154.7 = 520.3,
-   + 3 row gaps (72) + a full pill (280) + 2 gutters (64) = 936.3px.
-   Declared: 60rem / 960px (23.7px headroom, inside the 16-32px band the
+/* Cat-trigger label reveal. Requirement: 155.3 + 231.5 + 44 + 154.7 = 585.5,
+   + 3 row gaps (72) + a full pill (280) + 2 gutters (64) = 1001.5px.
+   Declared: 64rem / 1024px (22.5px headroom, inside the 16-32px band the
    comment above requires).
+
+   WAS 60rem/960px, sized against the two-link nav (Inicio + Quiénes Somos,
+   166.3px). Outlet joining that row raised the requirement to 1001.5px, so
+   960px would reveal the label 41.5px too early and squeeze the open pill.
+   Re-derived to 64rem/1024px against the new sum, not left at the old
+   literal.
 
    WAS 66rem/1056px, sized against the OLD two-line brand lockup (250px) —
    1056px cleared that 1031.0px requirement by only 25px, but with the new
@@ -6972,7 +7062,7 @@ body:has(#cierre) .pk-footer {
    rather than removing it. The open state is the binding constraint and it
    is 251px wider than the closed one, so no amount of bisecting on the
    closed row can find this number. Compute it, don't probe for it. */
-@media (min-width: 60rem) {
+@media (min-width: 64rem) {
   .pk-cat-trigger-label {
     display: inline;
   }
@@ -7055,11 +7145,11 @@ body:has(#cierre) .pk-footer {
 
 /* ─── HEADER ROW CAPACITY: the band that cannot fit at all ────────────────
    The reveal breakpoint above gives the row a full 280px pill everywhere it
-   can HOLD one. Below 781.6px it cannot, at any breakpoint setting:
+   can HOLD one. Below 846.8px it cannot, at any breakpoint setting:
 
      155.3 (one-line brand lockup, always visible — see the brand-lockup
-        comment far above) + 24 + 166.3 (nav links) + 24 + 44 (icon-only
-        trigger) + 24 + 280 (open pill) + 64 (gutters) = 781.6px
+        comment far above) + 24 + 231.5 (nav links) + 24 + 44 (icon-only
+        trigger) + 24 + 280 (open pill) + 64 (gutters) = 846.8px
 
    WAS 662.3px (isologo alone, 36px, since the old two-line brand lockup
    was still hidden in this range). This session's minimalism pass made the
@@ -7071,7 +7161,7 @@ body:has(#cierre) .pk-footer {
    were never at risk in isolation, since the ceiling is defined to include
    a full in-flow pill on top of them; without that pill (which is always
    absolutely positioned throughout this whole band), the fixed items alone
-   need only 477.6px (155.3 + 166.3 + 44 + 2 gaps 48 + 2 gutters 64) — well
+   need only 542.8px (155.3 + 231.5 + 44 + 2 gaps 48 + 2 gutters 64) — well
    under even the narrowest live width in this band.
 
    Nothing above may be retuned to fix that — the two obvious moves are both
@@ -7090,7 +7180,7 @@ body:has(#cierre) .pk-footer {
    (`.pk-nav-inner.is-search-open` far above), so what the pill covers reads as
    backgrounded rather than clipped.
 
-   781px, with NO headroom added, deliberately unlike the reveal above. That
+   846px, with NO headroom added, deliberately unlike the reveal above. That
    is a cliff; this is a ramp. One pixel above this ceiling the in-flow pill
    is 280px, then 279, then 278 — so if the copy drifts a few px, a few px
    of input width is the entire cost. Adding headroom here would instead push
@@ -7107,7 +7197,7 @@ body:has(#cierre) .pk-footer {
    `var(--pk-gutter)` in both states by declaration, so the closed-vs-open
    right-edge invariant holds by construction instead of by compensation.
 
-   `max-width: 781px` OVERLAPS the <=480px block below rather than starting at
+   `max-width: 846px` OVERLAPS the <=480px block below rather than starting at
    `min-width: 481px`, and that is the debug search-right-align-mobile lesson
    applied: a `min-width: N+1` complement leaves a sub-pixel band (480.5px)
    matching NEITHER rule, and this particular gap would render the squeezed
@@ -7118,7 +7208,7 @@ body:has(#cierre) .pk-footer {
    (0-2-0) it would silently outrank that block on the catalog page and freeze
    the mobile overlay at these values — a rule two thousand lines away quietly
    deciding what phones get. */
-@media (max-width: 781px) {
+@media (max-width: 846px) {
   /* Scoped to headers carrying `.pk-nav-links`, which is the catalog index in
      both its filter states and nothing else. NOT unscoped: Detalle's
      `.pk-nav-crumb` is `flex: 1`, so taking the morph out of flow there would
@@ -7755,6 +7845,19 @@ body:has(#cierre) .pk-footer {
      .pk-nav-admin's base rule above. */
   .pk-nav-admin {
     display: none;
+  }
+
+  .pk-outlet-hero,
+  .pk-outlet-hero-inner {
+    min-height: 20rem;
+  }
+
+  .pk-outlet-hero-covers img:nth-child(n + 3) {
+    display: none;
+  }
+
+  .pk-outlet-hero-cta {
+    width: 100%;
   }
 }
 
