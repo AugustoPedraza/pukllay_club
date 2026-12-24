@@ -30,6 +30,9 @@ defmodule PukllayClubWeb.SEO do
 
   @site_title "PukllayClub"
   @site_description "La ludoteca de juegos de mesa de Pukllay Club, Jujuy — encontrá tu próximo juego."
+  @outlet_title "Outlet"
+  @outlet_description "Juegos en venta de Pukllay Club, Jujuy. Mirá precios y consultá por WhatsApp."
+  @og_outlet_path "/images/og-outlet.webp"
 
   # D-01: the club's real, current meeting venue ("Club de Emprendedores de
   # Jujuy"), confirmed by the user — not a placeholder. D-03: Saturdays at
@@ -95,6 +98,21 @@ defmodule PukllayClubWeb.SEO do
       description: @site_description,
       canonical_url: PukllayClubWeb.Endpoint.url() <> path,
       image_url: fallback_image_url()
+    }
+  end
+
+  @doc """
+  Builds the Outlet page SEO payload. Crawlers read this from the first
+  HTML response of `/outlet`, so the title, description, and image name
+  the sale section rather than the generic club preview.
+  """
+  @spec for_outlet(Plug.Conn.t()) :: map()
+  def for_outlet(%Plug.Conn{} = _conn) do
+    %{
+      title: @outlet_title,
+      description: @outlet_description,
+      canonical_url: PukllayClubWeb.Endpoint.url() <> "/outlet",
+      image_url: PukllayClubWeb.Endpoint.url() <> @og_outlet_path
     }
   end
 

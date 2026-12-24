@@ -174,7 +174,7 @@ defmodule PukllayClubWeb.Layouts do
   attr :active_nav, :atom,
     default: nil,
     doc:
-      "which top-level nav entry is current — :inicio, :quienes_somos, or nil for a drill-down " <>
+      "which top-level nav entry is current — :inicio, :outlet, :quienes_somos, or nil for a drill-down " <>
         "page that is neither. Drives the mobile drawer's own aria-current-based active row " <>
         "(the drawer's link list is shell-owned, not slot-owned, so Detalle — which passes no " <>
         "nav_links slot — still gets a real menu)."
@@ -1767,6 +1767,9 @@ defmodule PukllayClubWeb.Layouts.NavDrawer do
         <.link navigate={~p"/"} aria-current={@active_nav == :inicio && "page"}>
           Inicio <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />
         </.link>
+        <.link navigate={~p"/outlet"} aria-current={@active_nav == :outlet && "page"}>
+          Outlet <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />
+        </.link>
         <.link navigate={~p"/quienes-somos"} aria-current={@active_nav == :quienes_somos && "page"}>
           Quiénes Somos <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />
         </.link>
@@ -1792,6 +1795,9 @@ defmodule PukllayClubWeb.Layouts.NavDrawer do
       >
         <.link navigate={~p"/"} aria-current={@active_nav == :inicio && "page"}>
           Inicio <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />
+        </.link>
+        <.link navigate={~p"/outlet"} aria-current={@active_nav == :outlet && "page"}>
+          Outlet <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />
         </.link>
         <.link navigate={~p"/quienes-somos"} aria-current={@active_nav == :quienes_somos && "page"}>
           Quiénes Somos <.icon name="hero-chevron-right-micro" class="pk-drawer-chevron size-4" />

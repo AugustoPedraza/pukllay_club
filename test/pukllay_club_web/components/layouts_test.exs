@@ -1279,6 +1279,7 @@ defmodule PukllayClubWeb.LayoutsTest do
         |> LazyHTML.to_html()
 
       assert drawer_links_html =~ "Inicio"
+      assert drawer_links_html =~ "Outlet"
       assert drawer_links_html =~ "Quiénes Somos"
     end
 
@@ -1287,9 +1288,24 @@ defmodule PukllayClubWeb.LayoutsTest do
 
       doc = LazyHTML.from_document(html)
       inicio_link = doc |> LazyHTML.query(".pk-drawer-links a:first-child") |> LazyHTML.to_html()
+      outlet_link = doc |> LazyHTML.query(~s(.pk-drawer-links a[href="/outlet"])) |> LazyHTML.to_html()
       quienes_link = doc |> LazyHTML.query(".pk-drawer-links a:last-child") |> LazyHTML.to_html()
 
       assert inicio_link =~ ~s(aria-current="page")
+      refute outlet_link =~ ~s(aria-current="page")
+      refute quienes_link =~ ~s(aria-current="page")
+    end
+
+    test "active_nav :outlet places aria-current=\"page\" on Outlet only" do
+      html = render_component(&Layouts.app/1, %{flash: %{}, inner_block: [], active_nav: :outlet})
+
+      doc = LazyHTML.from_document(html)
+      inicio_link = doc |> LazyHTML.query(".pk-drawer-links a:first-child") |> LazyHTML.to_html()
+      outlet_link = doc |> LazyHTML.query(~s(.pk-drawer-links a[href="/outlet"])) |> LazyHTML.to_html()
+      quienes_link = doc |> LazyHTML.query(".pk-drawer-links a:last-child") |> LazyHTML.to_html()
+
+      refute inicio_link =~ ~s(aria-current="page")
+      assert outlet_link =~ ~s(aria-current="page")
       refute quienes_link =~ ~s(aria-current="page")
     end
 
@@ -1299,9 +1315,11 @@ defmodule PukllayClubWeb.LayoutsTest do
 
       doc = LazyHTML.from_document(html)
       inicio_link = doc |> LazyHTML.query(".pk-drawer-links a:first-child") |> LazyHTML.to_html()
+      outlet_link = doc |> LazyHTML.query(~s(.pk-drawer-links a[href="/outlet"])) |> LazyHTML.to_html()
       quienes_link = doc |> LazyHTML.query(".pk-drawer-links a:last-child") |> LazyHTML.to_html()
 
       refute inicio_link =~ ~s(aria-current="page")
+      refute outlet_link =~ ~s(aria-current="page")
       assert quienes_link =~ ~s(aria-current="page")
     end
 
@@ -1325,7 +1343,7 @@ defmodule PukllayClubWeb.LayoutsTest do
         |> LazyHTML.from_document()
         |> LazyHTML.query(".pk-drawer-links .pk-drawer-chevron")
 
-      assert Enum.count(chevrons) == 2
+      assert Enum.count(chevrons) == 3
     end
 
     test "the drawer's bottom block renders the theme toggle and exactly four social links" do
@@ -1749,8 +1767,9 @@ defmodule PukllayClubWeb.LayoutsTest do
       refute drawer_html =~ "Salir"
 
       # The anonymous drawer is otherwise byte-identical to before Task 3:
-      # still exactly the two public rows.
+      # still exactly the public rows.
       assert drawer_html =~ "Inicio"
+      assert drawer_html =~ "Outlet"
       assert drawer_html =~ "Quiénes Somos"
     end
 

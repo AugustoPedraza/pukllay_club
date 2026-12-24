@@ -52,6 +52,7 @@ defmodule PukllayClubWeb.HeaderCapacityTest do
   @css_path Path.expand("../../assets/css/app.css", __DIR__)
   @catalog_path Path.expand("../../lib/pukllay_club_web/live/catalog_live/index.ex", __DIR__)
   @about_path Path.expand("../../lib/pukllay_club_web/live/about_live.ex", __DIR__)
+  @outlet_path Path.expand("../../lib/pukllay_club_web/live/catalog_live/outlet.ex", __DIR__)
   @layouts_path Path.expand("../../lib/pukllay_club_web/components/layouts.ex", __DIR__)
 
   # ── The measured half of the model ────────────────────────────────────────
@@ -65,11 +66,13 @@ defmodule PukllayClubWeb.HeaderCapacityTest do
   # Provenance: `brand_lockup_w` — headless Chrome, --force-device-scale-factor=1,
   # catalog header, max-content width of `.pk-nav-inner > .shrink-0` (the
   # isologo + gap-2 + one-line "PUKLLAY CLUB" wordmark), this session
-  # (2026-09-09), after the header's two-line-lockup-to-one-line change. The
-  # other three are unchanged from the original search-pill-tablet-squeeze
-  # sweep (2026-08-25) — the wordmark change touched only the brand cluster.
+  # (2026-09-09), after the header's two-line-lockup-to-one-line change.
+  # `nav_links_w` — same method, catalog header at 1280px / dpr 1, after
+  # Outlet joined Inicio and Quiénes Somos (2026-12-24): 231.5px max-content.
+  # The trigger widths are unchanged from the original
+  # search-pill-tablet-squeeze sweep (2026-08-25).
   @brand_lockup_w 155.3
-  @nav_links_w 166.3
+  @nav_links_w 231.5
   @trigger_icon_w 44.0
   @trigger_label_w 154.7
 
@@ -79,8 +82,9 @@ defmodule PukllayClubWeb.HeaderCapacityTest do
   # the row — the failure mode a containment check is blind to is the only one
   # that matters here.
   @measured_copy [
-    {"catalog nav links", @catalog_path, ["Inicio", "Quiénes Somos"]},
-    {"about nav links", @about_path, ["Inicio", "Quiénes Somos"]},
+    {"catalog nav links", @catalog_path, ["Inicio", "Outlet", "Quiénes Somos"]},
+    {"about nav links", @about_path, ["Inicio", "Outlet", "Quiénes Somos"]},
+    {"outlet nav links", @outlet_path, ["Inicio", "Outlet", "Quiénes Somos"]},
     {"brand name", @layouts_path, ["PUKLLAY CLUB"]},
     {"category trigger label", @layouts_path, ["Explorar categorías"]}
   ]
@@ -89,6 +93,7 @@ defmodule PukllayClubWeb.HeaderCapacityTest do
   # measured, in source order.
   defp extract_copy("catalog nav links", src), do: nav_link_labels(src)
   defp extract_copy("about nav links", src), do: nav_link_labels(src)
+  defp extract_copy("outlet nav links", src), do: nav_link_labels(src)
 
   # Order-independent on the class attribute (`pk-brand-wordmark pk-brand-name
   # ...` since this session merged the two classes onto one element, not

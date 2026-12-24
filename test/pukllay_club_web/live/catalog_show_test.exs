@@ -512,7 +512,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
     # Detalle passes no nav_links slot — the exact case a slot-driven drawer
     # would have silently broken. The drawer's link list is shell-owned
     # (layouts.ex's nav_drawer/1), not slot-owned, so it still renders here.
-    test "the drawer's two site links render even though the page passes no nav_links slot (01.1-09)",
+    test "the drawer's site links render even though the page passes no nav_links slot (01.1-09)",
          %{conn: conn} do
       game = game_fixture()
 
@@ -525,6 +525,7 @@ defmodule PukllayClubWeb.CatalogLive.ShowTest do
         |> LazyHTML.to_html()
 
       assert drawer_html =~ "Inicio"
+      assert drawer_html =~ "Outlet"
       assert drawer_html =~ "Quiénes Somos"
     end
 

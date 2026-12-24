@@ -68,6 +68,7 @@ defmodule PukllayClubWeb.AboutLive do
     >
       <:nav_links>
         <.link navigate={~p"/"}>Inicio</.link>
+        <.link navigate={~p"/outlet"}>Outlet</.link>
         <.link navigate={~p"/quienes-somos"} aria-current="page">Quiénes Somos</.link>
       </:nav_links>
 

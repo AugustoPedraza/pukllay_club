@@ -1022,7 +1022,7 @@ defmodule PukllayClub.Catalog do
   or every member is draft/retired).
 
   Each row is `%{key:, section_id:, title:, subtitle:, kind:, rule_value:,
-  featured?:, games:, offset:, exhausted?:}` — `key` is the client-facing
+  featured?:, outlet?:, games:, offset:, exhausted?:}` — `key` is the client-facing
   `"section-<id>"` string `section_page/3` accepts back; `section_id` is
   the raw integer used to derive this row's LiveView stream name
   (`carousel_section_<id>`), never built from client input (T-01.8.1-46).
@@ -1048,10 +1048,37 @@ defmodule PukllayClub.Catalog do
       kind: section.kind,
       rule_value: section.rule_value,
       featured?: section.featured,
+      outlet?: section.outlet,
       games: games,
       offset: length(games),
       exhausted?: exhausted?
     }
+  end
+
+  @doc """
+  The Outlet section row, or nil when it has not been created.
+  """
+  def outlet_section do
+    Repo.get_by(Section, outlet: true)
+  end
+
+  @doc """
+  Every published Outlet game that already has a sale price, with the
+  Outlet offer attached. The dedicated `/outlet` page lists this full set;
+  the home carousel still uses the row ceiling from `list_home_sections/0`.
+  """
+  def list_outlet_games do
+    case outlet_section() do
+      %Section{hidden: false} = section ->
+        section
+        |> section_query()
+        |> Repo.all()
+        |> put_section_names()
+        |> put_outlet_prices(section)
+
+      _ ->
+        []
+    end
   end
 
   @doc """

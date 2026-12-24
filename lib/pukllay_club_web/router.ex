@@ -37,6 +37,18 @@ defmodule PukllayClubWeb.Router do
     plug PukllayClubWeb.Plugs.GameSEO
   end
 
+  # Outlet share tags, same crawler constraint as `:game_seo`: WhatsApp
+  # reads the first HTML response of `/outlet` and never opens LiveView.
+  pipeline :outlet_seo do
+    plug PukllayClubWeb.Plugs.OutletSEO
+  end
+
+  # Old WhatsApp shares used `/?sections[]=<outlet id>`. Redirect that
+  # query to `/outlet` before the catalog LiveView renders.
+  pipeline :outlet_landing_redirect do
+    plug PukllayClubWeb.Plugs.OutletLandingRedirect
+  end
+
   # Phase 01.8.1 (D-33): staff role gate, layered on top of the generator's
   # own :require_authenticated_user. Runs after it in the pipe_through list
   # below, so an unauthenticated request is redirected to /admin/ingresar
@@ -46,12 +58,26 @@ defmodule PukllayClubWeb.Router do
     plug :require_staff_user
   end
 
+  # Public catalog, Outlet, and About. Visitors from a shared WhatsApp
+  # link are not signed in, so these stay on `:browser` with no auth plug
+  # — the same unauthenticated public scope `/` already used.
+  scope "/", PukllayClubWeb do
+    pipe_through [:browser, :outlet_landing_redirect]
+
+    live "/", CatalogLive.Index, :index
+  end
+
   scope "/", PukllayClubWeb do
     pipe_through :browser
 
-    live "/", CatalogLive.Index, :index
     live "/club", AboutLive, :show
     live "/quienes-somos", AboutLive, :show
+  end
+
+  scope "/", PukllayClubWeb do
+    pipe_through [:browser, :outlet_seo]
+
+    live "/outlet", CatalogLive.Outlet, :index
   end
 
   scope "/", PukllayClubWeb do
